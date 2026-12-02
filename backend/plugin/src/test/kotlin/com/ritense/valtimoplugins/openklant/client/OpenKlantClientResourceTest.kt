@@ -1,8 +1,5 @@
 package com.ritense.valtimoplugins.openklant.client
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.ritense.valtimoplugins.openklant.dto.Actor
 import com.ritense.valtimoplugins.openklant.dto.Betrokkene
 import com.ritense.valtimoplugins.openklant.dto.CreateActorKlantcontactRequest
@@ -37,6 +34,8 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.util.UUID
 
 /** Exercises every klantinteracties resource against a real HTTP server, asserting request and response. */
@@ -45,7 +44,7 @@ internal class OpenKlantClientResourceTest {
     private lateinit var client: OpenKlantClient
     private lateinit var properties: OpenKlantProperties
 
-    private val objectMapper = ObjectMapper().registerKotlinModule()
+    private val objectMapper = jacksonObjectMapper()
 
     @BeforeEach
     fun setUp() {

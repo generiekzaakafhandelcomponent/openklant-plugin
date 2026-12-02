@@ -1,10 +1,10 @@
 package com.ritense.valtimoplugins.openklant.util
 
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
 
-class StringToBooleanDeserializer : JsonDeserializer<Boolean?>() {
+class StringToBooleanDeserializer : ValueDeserializer<Boolean?>() {
     override fun deserialize(
         parser: JsonParser,
         context: DeserializationContext,
