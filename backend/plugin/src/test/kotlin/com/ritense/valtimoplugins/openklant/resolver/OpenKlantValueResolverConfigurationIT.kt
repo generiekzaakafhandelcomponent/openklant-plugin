@@ -16,7 +16,6 @@
 
 package com.ritense.valtimoplugins.openklant.resolver
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.service.PluginService
 import com.ritense.valtimoplugins.openklant.BaseIntegrationTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 
 private const val ENVIRONMENT_URL = "https://environment.klantinteracties.test"

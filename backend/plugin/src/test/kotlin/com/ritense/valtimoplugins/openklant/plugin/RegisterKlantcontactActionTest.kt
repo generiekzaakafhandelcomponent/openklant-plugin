@@ -1,6 +1,5 @@
 package com.ritense.valtimoplugins.openklant.plugin
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
 import com.ritense.valtimoplugins.openklant.model.KlantcontactCreationInformation
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.databind.ObjectMapper
 import java.lang.reflect.Method
 import java.net.URI
 import java.util.UUID

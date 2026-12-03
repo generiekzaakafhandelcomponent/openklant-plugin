@@ -1,12 +1,12 @@
 package com.ritense.valtimoplugins.openklant.plugin
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import tools.jackson.databind.ObjectMapper
 import java.nio.file.Path
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.exists
@@ -46,7 +46,7 @@ internal class ProcessLinkFixtureTest {
                     val key = link.path("pluginActionDefinitionKey").asText()
                     val properties = actionProperties[key]
                     assertTrue(properties != null, "unknown plugin action '$key' in ${file.name}")
-                    link.path("actionProperties").fieldNames().forEach { property ->
+                    link.path("actionProperties").propertyNames().forEach { property ->
                         assertTrue(
                             property in properties!!,
                             "action '$key' has no property '$property' in ${file.name}. " +
