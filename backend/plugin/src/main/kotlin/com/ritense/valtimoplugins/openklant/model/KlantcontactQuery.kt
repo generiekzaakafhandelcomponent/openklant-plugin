@@ -14,19 +14,17 @@ data class KlantcontactQuery(
 ) {
     /** The filled-in fields as Open Klant filters, in a fixed order; blank fields are left out. */
     fun toOpenKlantQuery(): OpenKlantQuery {
-        val filters =
-            listOf(
-                ONDERWERPOBJECT__ONDERWERPOBJECTIDENTIFICATORCODEOBJECTTYPE to objectTypeId,
-                HADBETROKKENE__WASPARTIJ__PARTIJIDENTIFICATOR__OBJECTID to bsn,
-                ONDERWERPOBJECT__ONDERWERPOBJECTIDENTIFICATOROBJECTID to objectUuid,
-                HADBETROKKENE__WASPARTIJ__UUID to partijUuid,
+        val queryParams =
+            mapOf(
+                ONDERWERPOBJECT__ONDERWERPOBJECTIDENTIFICATORCODEOBJECTTYPE.value to objectTypeId,
+                HADBETROKKENE__WASPARTIJ__PARTIJIDENTIFICATOR__OBJECTID.value to bsn,
+                ONDERWERPOBJECT__ONDERWERPOBJECTIDENTIFICATOROBJECTID.value to objectUuid,
+                HADBETROKKENE__WASPARTIJ__UUID.value to partijUuid,
             )
-        val queryParams = mutableMapOf<String, String>()
-        filters.forEach { (name, value) ->
-            if (!value.isNullOrBlank()) {
-                queryParams[name.value] = value
-            }
-        }
+                .filterValues { !it.isNullOrBlank() }
+                .mapValues { (_, value) -> value.orEmpty() }
+                .toMutableMap()
+
         return OpenKlantQuery(queryParams)
     }
 }

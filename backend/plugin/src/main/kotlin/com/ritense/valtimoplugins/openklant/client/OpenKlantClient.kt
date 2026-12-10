@@ -607,14 +607,13 @@ class OpenKlantClient(
         path: String,
         query: OpenKlantQuery,
     ): URI {
-        val values = mutableListOf<String>()
-        query.queryParams.forEach { (key, value) ->
-            builder.queryParam(key, "{v${values.size}}")
-            values += value
+        query.queryParams.keys.forEachIndexed { index, key ->
+            builder.queryParam(key, "{v$index}")
         }
+
         return builder
             .path(path)
-            .build(*values.toTypedArray())
+            .build(*query.queryParams.values.toTypedArray())
     }
 
     private fun handleInternalServerError(e: HttpServerErrorException.InternalServerError): Nothing {
