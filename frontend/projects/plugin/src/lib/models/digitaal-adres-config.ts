@@ -1,5 +1,6 @@
 export interface DigitaalAdresConfig {
     resultPvName: string;
+    digitaalAdresUuid?: string;
     verstrektDoorBetrokkene: string;
     verstrektDoorPartij: string;
     adres: string;
