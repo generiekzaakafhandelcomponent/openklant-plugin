@@ -1412,11 +1412,11 @@ class OpenKlantPlugin(
         val partijUuid = uuid.toRequiredUuid("uuid")
         val contactnaam = contactnaamOrNull(voorletters, voornaam, voorvoegselAchternaam, achternaam)
         val configuredSoort = soortPartij.trimToNull()?.let { Partij.SoortPartij.fromValue(it) }
-        val nameConfigured = contactnaam != null || organisatienaam.trimToNull() != null
+        val isNameConfigured = contactnaam != null || organisatienaam.trimToNull() != null
         // Open Klant keeps the name per soort partij and replaces it as a whole, so a change of the name or of the
         // soort starts from the current partij
         val current =
-            if (nameConfigured || configuredSoort != null) {
+            if (isNameConfigured || configuredSoort != null) {
                 openKlantClient.getPartij(partijUuid, openKlantProperties)
             } else {
                 null
@@ -1894,14 +1894,14 @@ class OpenKlantPlugin(
         contactnaam: Contactnaam?,
         current: Partij?,
     ): Partij.PartijIdentificatie? {
-        val soortChanges = current != null && current.soortPartij != soortPartij
+        val isSoortChanging = current != null && current.soortPartij != soortPartij
         val currentContactnaam =
             if (current != null && current.soortPartij.hasContactnaam()) {
                 current.partijIdentificatie?.contactnaam
             } else {
                 null
             }
-        val carriedOver = currentContactnaam.takeIf { soortChanges && soortPartij.hasContactnaam() }
+        val carriedOver = currentContactnaam.takeIf { isSoortChanging && soortPartij.hasContactnaam() }
         val identificatie =
             partijIdentificatieOrNull(
                 soortPartij = soortPartij,
@@ -1909,14 +1909,14 @@ class OpenKlantPlugin(
                 contactnaam = contactnaam?.completedWith(currentContactnaam) ?: carriedOver,
             )
         if (identificatie == null) {
-            require(!soortChanges || current?.hasName() != true) {
+            require(!isSoortChanging || !current.hasName()) {
                 val nieuweNaam = if (soortPartij.hasContactnaam()) "a contactnaam" else "'organisatienaam'"
                 "Changing soortPartij from '${current?.soortPartij?.value}' to '${soortPartij.value}' needs " +
                     "$nieuweNaam: Open Klant keeps the name per soort partij, so the current name would be lost"
             }
             return null
         }
-        return if (soortPartij == Partij.SoortPartij.CONTACTPERSOON && !soortChanges) {
+        return if (soortPartij == Partij.SoortPartij.CONTACTPERSOON && !isSoortChanging) {
             identificatie.copy(werkteVoorPartij = current?.partijIdentificatie?.werkteVoorPartij)
         } else {
             identificatie
@@ -1926,8 +1926,12 @@ class OpenKlantPlugin(
     private fun Partij.SoortPartij.hasContactnaam(): Boolean =
         this == Partij.SoortPartij.PERSOON || this == Partij.SoortPartij.CONTACTPERSOON
 
-    private fun Partij.hasName(): Boolean {
-        val identificatie = partijIdentificatie ?: return false
+    /**
+     * A partij has a name as soon as one part of it is filled in. Parts that may be empty, such as the
+     * voorvoegselAchternaam, do not count against that.
+     */
+    private fun Partij?.hasName(): Boolean {
+        val identificatie = this?.partijIdentificatie ?: return false
         val naamdelen =
             identificatie.contactnaam
                 ?.let { listOf(it.voorletters, it.voornaam, it.voorvoegselAchternaam, it.achternaam) }
@@ -1965,6 +1969,10 @@ class OpenKlantPlugin(
             }
             return contactnaam?.let { Partij.PartijIdentificatie(contactnaam = it) }
         }
+        // A contactnaam for an organisatie only logs a warning, unlike an organisatienaam for a persoon: existing
+        // process links send the name parts for every soort partij, and Open Klant itself dropped the contactnaam of an
+        // organisatie without an error. Failing here would break those processes. 'organisatienaam' is new, so a
+        // wrong configuration of it can fail straight away.
         if (contactnaam != null) {
             logger.warn {
                 "Ignoring the contactnaam for a partij of soort 'organisatie'; use 'organisatienaam' instead"
