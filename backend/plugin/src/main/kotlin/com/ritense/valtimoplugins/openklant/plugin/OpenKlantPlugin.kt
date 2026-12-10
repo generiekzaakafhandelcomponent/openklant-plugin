@@ -1,13 +1,11 @@
 package com.ritense.valtimoplugins.openklant.plugin
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize
 import com.ritense.plugin.annotation.Plugin
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
 import com.ritense.plugin.annotation.PluginProperty
 import com.ritense.processlink.domain.ActivityTypeWithEventName
+import com.ritense.valtimo.contract.json.LegacyJsonNodes
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
 import com.ritense.valtimoplugins.openklant.dto.Actor
 import com.ritense.valtimoplugins.openklant.dto.Adres
@@ -66,6 +64,9 @@ import com.ritense.valtimoplugins.openklant.util.toUuidIfPresent
 import com.ritense.valtimoplugins.openklant.util.trimToNull
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.annotation.JsonDeserialize
 import java.net.URI
 import java.util.UUID
 
@@ -1759,7 +1760,9 @@ class OpenKlantPlugin(
         logger.debug { "Retrieving $resource from Open Klant..." }
 
         val result = supplier()
-        resultPvName.trimToNull()?.let { setVariable(it, objectMapper.valueToTree<JsonNode>(result)) }
+        resultPvName.trimToNull()?.let {
+            setVariable(it, LegacyJsonNodes.toJackson2(objectMapper.valueToTree<JsonNode>(result)))
+        }
 
         val retrieved = if (result is Collection<*>) "${result.size} $resource" else resource
         logger.info { "Successfully retrieved $retrieved from Open Klant" }
@@ -1814,7 +1817,7 @@ class OpenKlantPlugin(
     ) {
         val variableName = resultPvName.trimToNull() ?: return
         // Map to JSON preemptively, as Operaton has issues serializing it itself
-        setVariable(variableName, objectMapper.valueToTree<JsonNode>(digitaalAdres))
+        setVariable(variableName, LegacyJsonNodes.toJackson2(objectMapper.valueToTree<JsonNode>(digitaalAdres)))
     }
 
     private fun deleteByUuid(
