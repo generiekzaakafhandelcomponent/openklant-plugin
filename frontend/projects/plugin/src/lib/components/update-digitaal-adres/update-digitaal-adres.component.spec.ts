@@ -30,6 +30,7 @@ describe('UpdateDigitaalAdresComponent', () => {
 
         component.prefillConfiguration$ = of({
             resultPvName: '',
+            digitaalAdresUuid: '',
             verstrektDoorBetrokkene: '',
             verstrektDoorPartij: '',
             adres: '',
@@ -45,5 +46,23 @@ describe('UpdateDigitaalAdresComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('is valid with only the uuid and the result variable', () => {
+        const valid: boolean[] = [];
+        component.valid.subscribe((v) => valid.push(v));
+
+        component.formValueChange({digitaalAdresUuid: 'pv:/digitaalAdresUuid', resultPvName: 'digitaalAdres'});
+
+        expect(valid.pop()).toBeTrue();
+    });
+
+    it('is invalid without the uuid of the digital address', () => {
+        const valid: boolean[] = [];
+        component.valid.subscribe((v) => valid.push(v));
+
+        component.formValueChange({resultPvName: 'digitaalAdres', adres: 'nieuw@example.org'});
+
+        expect(valid.pop()).toBeFalse();
     });
 });

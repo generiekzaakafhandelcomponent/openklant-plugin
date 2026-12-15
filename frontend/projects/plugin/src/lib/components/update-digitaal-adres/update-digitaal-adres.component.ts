@@ -38,16 +38,9 @@ export class UpdateDigitaalAdresComponent implements FunctionConfigurationCompon
   }
 
   private handleValid(formOutput: DigitaalAdresConfig): void {
-    const valid =
-      !!formOutput.resultPvName &&
-      !!formOutput.verstrektDoorBetrokkene &&
-      !!formOutput.verstrektDoorPartij &&
-      !!formOutput.adres &&
-      !!formOutput.soortDigitaalAdres &&
-      !!formOutput.isStandaardAdres &&
-      !!formOutput.omschrijving &&
-      !!formOutput.referentie &&
-      !!formOutput.verificatieDatum;
+    // Bijwerken is een PATCH: alleen het adres en de resultaatvariabele zijn nodig,
+    // lege velden blijven in Open Klant ongewijzigd.
+    const valid = !!formOutput.digitaalAdresUuid && !!formOutput.resultPvName;
 
     this.valid$.next(valid);
     this.valid.emit(valid);
