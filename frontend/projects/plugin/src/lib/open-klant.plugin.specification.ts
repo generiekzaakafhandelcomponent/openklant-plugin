@@ -217,6 +217,9 @@ const openKlantPluginSpecification: PluginSpecification = {
 
             // Update digitaal adres
             'update-digitaal-adres': 'Pas een bestaand digitaal adres aan',
+            digitaalAdresUuid: 'UUID van het digitaal adres',
+            digitaalAdresUuidTooltip:
+                "Verwijzing naar de UUID van het digitale adres dat wordt bijgewerkt, bijvoorbeeld 'pv:/digitaalAdresUuid'. Velden die leeg blijven, worden in Open Klant niet gewijzigd.",
 
             // Get digitale adressen
             'get-digitale-adressen': 'Digitale adressen ophalen',
@@ -467,6 +470,9 @@ const openKlantPluginSpecification: PluginSpecification = {
 
             // Update digital address
             'update-digitaal-adres': 'Update an existing digital address',
+            digitaalAdresUuid: 'UUID of the digital address',
+            digitaalAdresUuidTooltip:
+                "Reference to the UUID of the digital address to update, for example 'pv:/digitaalAdresUuid'. Fields left empty are not changed in Open Klant.",
 
             // Get digitale adressen
             'get-digitale-adressen': 'Retrieve digital addresses',

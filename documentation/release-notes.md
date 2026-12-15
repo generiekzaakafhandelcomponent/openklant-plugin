@@ -2,7 +2,7 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
-## Nog niet uitgebracht
+## 2.9.0
 
 - **Zoekwaarden worden volledig gecodeerd.** Filterwaarden in `queryParams` (en de filters voor klantcontacten) gaan
   als URI-variabele naar Open Klant. Een `+` kwam eerder aan als spatie, een `&` begon een nieuwe parameter en een `{`
