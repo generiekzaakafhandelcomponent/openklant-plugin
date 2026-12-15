@@ -20,8 +20,7 @@ data class KlantcontactQuery(
                 HADBETROKKENE__WASPARTIJ__PARTIJIDENTIFICATOR__OBJECTID.value to bsn,
                 ONDERWERPOBJECT__ONDERWERPOBJECTIDENTIFICATOROBJECTID.value to objectUuid,
                 HADBETROKKENE__WASPARTIJ__UUID.value to partijUuid,
-            )
-                .filterValues { !it.isNullOrBlank() }
+            ).filterValues { !it.isNullOrBlank() }
                 .mapValues { (_, value) -> value.orEmpty() }
                 .toMutableMap()
 
