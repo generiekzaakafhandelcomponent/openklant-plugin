@@ -1,9 +1,6 @@
 package com.ritense.valtimoplugins.openklant.mapper
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -11,12 +8,16 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.databind.JsonNode
+import tools.jackson.module.kotlin.jacksonMapperBuilder
 import java.util.UUID
 
 internal class DigitaalAdresMapperTest {
     // Like an application that leaves out null values by default
     private val objectMapper =
-        ObjectMapper().registerKotlinModule().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
+        jacksonMapperBuilder()
+            .changeDefaultPropertyInclusion { it.withValueInclusion(JsonInclude.Include.NON_NULL) }
+            .build()
     private val partij = UUID.fromString("3e3e0001-0000-4000-8000-000000000001")
     private val betrokkene = UUID.fromString("3e3e0002-0000-4000-8000-000000000002")
 
@@ -30,7 +31,7 @@ internal class DigitaalAdresMapperTest {
         // Open Klant 2.19 answers 400 when the key is missing
         assertTrue(json.has("verstrektDoorPartij"), json.toString())
         assertTrue(json.get("verstrektDoorPartij").isNull, json.toString())
-        assertEquals(betrokkene.toString(), json.path("verstrektDoorBetrokkene").path("uuid").asText())
+        assertEquals(betrokkene.toString(), json.path("verstrektDoorBetrokkene").path("uuid").asString())
     }
 
     @Test

@@ -1,10 +1,8 @@
 package com.ritense.valtimoplugins.openklant.plugin
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
+import com.ritense.valtimo.contract.json.LegacyJsonNodes
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
 import com.ritense.valtimoplugins.openklant.dto.Actor
 import com.ritense.valtimoplugins.openklant.dto.Betrokkene
@@ -42,6 +40,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.databind.JsonNode
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Parameter
@@ -52,7 +52,7 @@ import java.util.UUID
 internal class OpenKlantResourceActionTest {
     private val client: OpenKlantClient = mockk(relaxed = true)
     private val openKlantService: OpenKlantService = mockk(relaxed = true)
-    private val objectMapper = ObjectMapper().registerKotlinModule()
+    private val objectMapper = jacksonObjectMapper()
     private val execution: DelegateExecution = mockk(relaxed = true)
     private val storedVariables = mutableMapOf<String, Any?>()
 
@@ -151,7 +151,7 @@ internal class OpenKlantResourceActionTest {
 
         invoke("get-rekeningnummers", mapOf("resultPvName" to "rekeningnummers", "queryParams" to emptyList<Any>()))
 
-        val stored = storedVariables["rekeningnummers"] as JsonNode
+        val stored = LegacyJsonNodes.toJackson3(storedVariables["rekeningnummers"]) as JsonNode
         assertEquals("NL02ABNA0123456789", stored.first().path("iban").asText())
     }
 
@@ -908,7 +908,7 @@ internal class OpenKlantResourceActionTest {
             ),
         )
 
-        val stored = storedVariables["digitaalAdres"] as JsonNode
+        val stored = LegacyJsonNodes.toJackson3(storedVariables["digitaalAdres"]) as JsonNode
         assertEquals("jamie@example.com", stored.path("adres").asText())
         assertEquals(UUID_A, stored.path("uuid").asText())
     }
@@ -941,7 +941,7 @@ internal class OpenKlantResourceActionTest {
             mapOf("resultPvName" to "digitaalAdres", "digitaalAdresUuid" to UUID_A, "adres" to "jamie@example.com"),
         )
 
-        val stored = storedVariables["digitaalAdres"] as JsonNode
+        val stored = LegacyJsonNodes.toJackson3(storedVariables["digitaalAdres"]) as JsonNode
         assertEquals("jamie@example.com", stored.path("adres").asText())
     }
 

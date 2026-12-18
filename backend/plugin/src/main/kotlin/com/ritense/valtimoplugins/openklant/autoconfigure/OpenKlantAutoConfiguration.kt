@@ -1,6 +1,5 @@
 package com.ritense.valtimoplugins.openklant.autoconfigure
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ritense.plugin.service.PluginService
 import com.ritense.processdocument.service.ProcessDocumentService
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
@@ -22,6 +21,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import javax.sql.DataSource
 
