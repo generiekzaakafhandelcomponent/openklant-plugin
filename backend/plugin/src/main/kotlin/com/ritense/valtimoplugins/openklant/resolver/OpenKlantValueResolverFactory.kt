@@ -38,6 +38,7 @@ class OpenKlantValueResolverFactory(
             when (requestedValue) {
                 "klantcontacten" -> getKlantcontacten(zaakUuid)
                 "klantcontactenOrNull" -> getKlantcontactenOrNull(zaakUuid)
+                "klantcontactenOverzicht" -> getKlantcontactenOverzichtOrNull(zaakUuid)
                 "emailadres" -> contactgegevens?.emailadres
                 "telefoonnummer" -> contactgegevens?.telefoonnummer
                 "contactgegevensHistorie" -> contactgegevens?.historie?.let { reflectionUtil.deepReflectedMapOf(it) }
@@ -71,6 +72,14 @@ class OpenKlantValueResolverFactory(
                 createKlantcontactQuery(zaakUuid),
                 openKlantProperties(),
             )
+        }.getOrNull()
+            ?.let { reflectionUtil.deepReflectedMapOf(it) }
+
+    private fun getKlantcontactenOverzichtOrNull(zaakUuid: UUID): Any? =
+        runCatching {
+            openKlantService.getKlantcontactenOverzicht(zaakUuid, openKlantProperties())
+        }.onFailure {
+            logger.warn(it) { "Could not resolve the overzicht of klantcontacten of zaak $zaakUuid from Open Klant" }
         }.getOrNull()
             ?.let { reflectionUtil.deepReflectedMapOf(it) }
 

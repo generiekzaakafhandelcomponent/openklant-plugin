@@ -231,7 +231,7 @@ internal class OpenKlantClientResourceTest {
     }
 
     @Test
-    fun `getExpandedKlantcontacten includes the betrokkenen and their digitale adressen`() {
+    fun `getExpandedKlantcontacten includes the resources that hang on the klantcontact`() {
         enqueueBody("""{"count":1,"next":null,"previous":null,"results":[$EXPANDED_KLANTCONTACT_JSON]}""")
 
         val klantcontacten =
@@ -249,7 +249,13 @@ internal class OpenKlantClientResourceTest {
         assertEquals(listOf("klant@example.org"), betrokkene.expand!!.digitaleAdressen!!.map { it.adres })
         val url = server.takeRequest().requestUrl!!
         assertEquals("/klantinteracties/api/v1/klantcontacten", url.encodedPath)
-        assertEquals("hadBetrokkenen,hadBetrokkenen.digitaleAdressen", url.queryParameter("expand"))
+        assertEquals(InterneTaakStatus.TE_VERWERKEN, expand.leiddeTotInterneTaken!!.single().status)
+        val wasKlantcontact = expand.gingOverOnderwerpobjecten!!.single().wasKlantcontact!!
+        assertEquals(KLANTCONTACT_UUID, wasKlantcontact.uuid.toString())
+        assertEquals(
+            "hadBetrokkenen,hadBetrokkenen.digitaleAdressen,leiddeTotInterneTaken,gingOverOnderwerpobjecten",
+            url.queryParameter("expand"),
+        )
         assertEquals(ZAAK_UUID, url.queryParameter("onderwerpobject__onderwerpobjectidentificatorObjectId"))
     }
 
@@ -857,7 +863,13 @@ internal class OpenKlantClientResourceTest {
                    "verstrektDoorBetrokkene":{"uuid":"1c1c000d-0000-4000-8000-00000000000d",
                                               "url":"http://ok/betrokkenen/x"},
                    "verstrektDoorPartij":null,"adres":"klant@example.org","soortDigitaalAdres":"email",
-                   "isStandaardAdres":false,"omschrijving":"","referentie":"","verificatieDatum":null}]}}]}}
+                   "isStandaardAdres":false,"omschrijving":"","referentie":"","verificatieDatum":null}]}}],
+               "leiddeTotInterneTaken":[
+                 {"uuid":"$INTERNE_TAAK_UUID","url":"http://ok/internetaken/$INTERNE_TAAK_UUID",
+                  "gevraagdeHandeling":"Terugbellen","toelichting":"Bel na 14 uur","status":"te_verwerken"}],
+               "gingOverOnderwerpobjecten":[
+                 {"uuid":"1c1c0011-0000-4000-8000-000000000011","url":"http://ok/onderwerpobjecten/x",
+                  "wasKlantcontact":{"uuid":"$KLANTCONTACT_UUID","url":"http://ok/klantcontacten/x"}}]}}
             """.trimIndent()
 
         val PARTIJ_JSON =

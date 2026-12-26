@@ -9,6 +9,7 @@ import com.ritense.valtimoplugins.openklant.model.DigitaalAdresPatch
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
 import com.ritense.valtimoplugins.openklant.model.GetOrCreateResult
 import com.ritense.valtimoplugins.openklant.model.KlantcontactCreationInformation
+import com.ritense.valtimoplugins.openklant.model.KlantcontactOverzicht
 import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
@@ -74,6 +75,16 @@ interface OpenKlantService {
         query: KlantcontactQuery,
         properties: OpenKlantProperties,
     ): List<Klantcontact>
+
+    /**
+     * Every klantcontact of a zaak, newest first, with whom it was and what came of it. Has a default so that other
+     * implementations of this interface keep compiling.
+     */
+    fun getKlantcontactenOverzicht(
+        zaakUuid: UUID,
+        properties: OpenKlantProperties,
+    ): List<KlantcontactOverzicht> =
+        throw UnsupportedOperationException("getKlantcontactenOverzicht is not implemented by ${javaClass.name}")
 
     /**
      * The e-mailadres and telefoonnummer the klant gave last for this zaak, with their historie. An adres of a

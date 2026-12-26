@@ -195,8 +195,8 @@ class OpenKlantClient(
         }
 
     /**
-     * As [getAllKlantcontacten], but with the betrokkenen and the digitale adressen they gave included, so they do not
-     * have to be fetched one by one.
+     * As [getAllKlantcontacten], but with the betrokkenen, the digitale adressen they gave, the interne taken and the
+     * onderwerpobjecten included, so they do not have to be fetched one by one.
      */
     fun getExpandedKlantcontacten(
         query: KlantcontactQuery,
@@ -205,7 +205,7 @@ class OpenKlantClient(
         if (hasKlantcontactFilter(query)) {
             listAll(
                 OK_KLANTCONTACTEN_PATH,
-                query.toOpenKlantQuery().add(EXPAND_PARAM, EXPAND_ADRESSEN_VAN_BETROKKENEN),
+                query.toOpenKlantQuery().add(EXPAND_PARAM, EXPAND_KLANTCONTACT),
                 properties,
                 ExpandedKlantcontact::uuid,
             )
@@ -748,7 +748,8 @@ class OpenKlantClient(
 
         const val PAGE_PARAM = "page"
         private const val EXPAND_PARAM = "expand"
-        private const val EXPAND_ADRESSEN_VAN_BETROKKENEN = "hadBetrokkenen,hadBetrokkenen.digitaleAdressen"
+        private const val EXPAND_KLANTCONTACT =
+            "hadBetrokkenen,hadBetrokkenen.digitaleAdressen,leiddeTotInterneTaken,gingOverOnderwerpobjecten"
         private const val CODE_SOORT_OBJECT_ID_BSN = "bsn"
         const val MAX_PAGES = 100
         private val PAGING_PARAMS = setOf(PAGE_PARAM, "pageSize")

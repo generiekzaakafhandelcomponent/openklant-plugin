@@ -641,6 +641,27 @@ class OpenKlantServiceTest {
     }
 
     @Test
+    fun `getKlantcontactenOverzicht should return the klantcontacten of the zaak`() {
+        // ARRANGE
+        val zaakUuid = UUID.randomUUID()
+        val klantcontact = klantcontact(betrokkene(KLANT_PARTIJ_UUID, "0612345678"))
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns listOf(klantcontact)
+
+        // ACT
+        val overzicht = service.getKlantcontactenOverzicht(zaakUuid, testProperties)
+
+        // ASSERT
+        assertEquals(klantcontact.uuid.toString(), overzicht.single().uuid)
+        assertEquals("0612345678", overzicht.single().opgegevenAdressen)
+        verify {
+            client.getExpandedKlantcontacten(
+                KlantcontactQuery(objectTypeId = "zaak", objectUuid = zaakUuid.toString()),
+                testProperties,
+            )
+        }
+    }
+
+    @Test
     fun `getContactgegevens should combine the adres of the zaak with the adres of the klantcontact`() {
         // ARRANGE
         val zaakUuid = UUID.randomUUID()

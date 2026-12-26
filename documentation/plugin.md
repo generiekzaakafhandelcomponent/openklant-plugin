@@ -11,6 +11,7 @@ De Open Klant plug-in verzorgt:
 - Value resolver:
     - `klant:klantcontacten`
     - `klant:klantcontactenOrNull`
+    - `klant:klantcontactenOverzicht`
     - `klant:emailadres`
     - `klant:telefoonnummer`
     - `klant:contactgegevensHistorie`
@@ -574,12 +575,50 @@ Voorbeeld `*.processlink.json`:
 #### Ophalen klantcontacten via Open-Zaaknummer (UUID): value resolver:
 
 Klantcontacten via Zaak UUID kunnen ook worden opgehaald via een value resolver.
-Hiervoor zijn twee mogelijkheden:
+Hiervoor zijn drie mogelijkheden:
 
 - `klant:klantcontacten`: Haalt contactgeschiedenis op basis van zaak uuid, als er geen klantcontacten is, dan wordt er
   een lege lijst doorgegeven.
 - `klant:klantcontactenOrNull` : Haalt contactgeschiedenis op basis van zaak uuid, als er geen klantcontacten is, dan
   wordt `null` doorgegeven.
+- `klant:klantcontactenOverzicht`: dezelfde klantcontacten als platte lijst om te tonen, nieuwste eerst, ook met wie er
+  contact was en wat eruit volgde.
+
+Bij de eerste twee staat van de betrokkenen, interne taken en onderwerpobjecten alleen een verwijzing (`uuid` en `url`).
+`klant:klantcontactenOverzicht` haalt die gegevens in hetzelfde verzoek op en geeft ze klaar voor gebruik door:
+
+```json
+[
+    {
+        "uuid": "8a4f0c1e-6d0b-4b7e-9c55-0f3c1f0f7a01",
+        "nummer": "0000000012",
+        "plaatsgevondenOp": "2026-12-08T13:20:00Z",
+        "kanaal": "telefoon",
+        "onderwerp": "Terugbelpoging",
+        "inhoud": "Voicemail ingesproken",
+        "indicatieContactGelukt": "false",
+        "vertrouwelijk": "true",
+        "actor": "Asha Miller",
+        "betrokkene": "Jamie de Vries, Kantoor & Co",
+        "rol": "vertegenwoordiger",
+        "opgegevenAdressen": "0612345678",
+        "aantalBijlagen": 0,
+        "interneTaakStatus": "te_verwerken",
+        "vervolgOpDatum": "2026-12-01T08:05:00Z",
+        "vervolgOpOnderwerp": "Graag terugbellen"
+    }
+]
+```
+
+- `actor`, `betrokkene` en `opgegevenAdressen` zijn leeg als er niets bekend is. Zijn het er meer, dan staan ze achter
+  elkaar.
+- `interneTaakStatus` is `te_verwerken` zolang er een interne taak openstaat, daarna `verwerkt`, en `null` zonder interne
+  taak. Zo is te zien of er nog moet worden teruggebeld.
+- `vervolgOpDatum` en `vervolgOpOnderwerp` komen van het eerdere klantcontact bij dezelfde zaak (`wasKlantcontact`).
+- Ja/nee-waarden zijn tekst (`"true"` of `"false"`), zoals bij de andere twee.
+- De lijst bevat geen identificatie of adres van de betrokkene, maar wel namen en contactgegevens. Gebruik hem dus
+  alleen waar je die ook toont.
+- De waarde is `null` als Open Klant niet bereikbaar is. Er staat dan een waarschuwing in het log.
 
 #### Ophalen e-mailadres en telefoonnummer van de klant bij een zaak: value resolver:
 

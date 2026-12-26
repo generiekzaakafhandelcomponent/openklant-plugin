@@ -8,6 +8,7 @@ import com.ritense.processdocument.service.ProcessDocumentService
 import com.ritense.valtimoplugins.openklant.dto.Klantcontact
 import com.ritense.valtimoplugins.openklant.model.Contactgegevens
 import com.ritense.valtimoplugins.openklant.model.ContactgegevensWijziging
+import com.ritense.valtimoplugins.openklant.model.KlantcontactOverzicht
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.plugin.OpenKlantPlugin
 import com.ritense.valtimoplugins.openklant.service.OpenKlantService
@@ -161,6 +162,36 @@ class OpenKlantValueResolverFactoryTest {
 
         // Assert
         assertEquals(reflectedResult, result)
+    }
+
+    @Test
+    fun `klantcontactenOverzicht should resolve to the overzicht of the zaak`() {
+        // Arrange
+        val documentId = UUID.randomUUID().toString()
+        val zaakUuid = UUID.randomUUID()
+        val mockZaak = mockk<ZaakResponse>()
+        every { mockZaak.uuid } returns zaakUuid
+        every { zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId)) } returns mockZaak
+        val overzicht = listOf(mockk<KlantcontactOverzicht>())
+        val reflectedOverzicht = listOf(mapOf("betrokkene" to "Jamie de Vries"))
+        every { openKlantService.getKlantcontactenOverzicht(zaakUuid, any()) } returns overzicht
+        every { reflectionUtil.deepReflectedMapOf(overzicht) } returns reflectedOverzicht
+
+        // Act & Assert
+        assertEquals(reflectedOverzicht, factory.createResolver(documentId).apply("klantcontactenOverzicht"))
+    }
+
+    @Test
+    fun `klantcontactenOverzicht should resolve to null when Open Klant cannot be reached`() {
+        // Arrange
+        val documentId = UUID.randomUUID().toString()
+        val mockZaak = mockk<ZaakResponse>()
+        every { mockZaak.uuid } returns UUID.randomUUID()
+        every { zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId)) } returns mockZaak
+        every { openKlantService.getKlantcontactenOverzicht(any(), any()) } throws IllegalStateException("unreachable")
+
+        // Act & Assert
+        assertNull(factory.createResolver(documentId).apply("klantcontactenOverzicht"))
     }
 
     @Test
