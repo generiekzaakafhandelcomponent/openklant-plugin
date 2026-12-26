@@ -1,6 +1,7 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Betrokkene
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresPatchRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
@@ -10,6 +11,7 @@ import com.ritense.valtimoplugins.openklant.mapper.toCreationRequest
 import com.ritense.valtimoplugins.openklant.mapper.toModel
 import com.ritense.valtimoplugins.openklant.mapper.toRequest
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
+import com.ritense.valtimoplugins.openklant.model.Contactgegevens
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresPatch
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
@@ -20,6 +22,7 @@ import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.KvkIdentificator
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
+import com.ritense.valtimoplugins.openklant.model.OpgegevenAdres
 import com.ritense.valtimoplugins.openklant.model.PartijInformation
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import com.ritense.valtimoplugins.openklant.util.DigitaalAdresNormalizer
@@ -27,6 +30,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @Service
 class DefaultOpenKlantService(
@@ -252,6 +256,65 @@ class DefaultOpenKlantService(
         properties: OpenKlantProperties,
     ): List<Klantcontact> = openKlantClient.getAllKlantcontacten(query, properties)
 
+    override fun getContactgegevens(
+        zaakUuid: UUID,
+        zaaknummer: String?,
+        properties: OpenKlantProperties,
+    ): Contactgegevens {
+        val klanten =
+            openKlantClient
+                .getExpandedKlantcontacten(
+                    KlantcontactQuery(objectTypeId = OBJECT_TYPE_ZAAK, objectUuid = zaakUuid.toString()),
+                    properties,
+                ).flatMap { klantcontact ->
+                    klantcontact.expand
+                        ?.hadBetrokkenen
+                        .orEmpty()
+                        .filter { it.rol == Betrokkene.Rol.KLANT }
+                        .map { klantcontact to it }
+                }
+
+        // Klantcontacten come newest first: the klant of the zaak is the partij of the first klantcontact. Once that
+        // partij is known, a betrokkene without it is someone else.
+        val partijUuid = klanten.mapNotNull { (_, betrokkene) -> betrokkene.wasPartij?.uuid }.lastOrNull()
+        val contactenVanKlant = klanten.filter { (_, betrokkene) -> betrokkene.wasPartij?.uuid == partijUuid }
+
+        val vanKlantcontacten =
+            contactenVanKlant.flatMap { (klantcontact, betrokkene) ->
+                betrokkene.expand
+                    ?.digitaleAdressen
+                    .orEmpty()
+                    .map { OpgegevenAdres(it, klantcontact) }
+            }
+        // Open Klant does not keep when an adres of a partij was given, so it counts as given at the first klantcontact
+        val vanZaak =
+            getAdressenOfZaak(partijUuid, zaaknummer, properties).map {
+                OpgegevenAdres(it, contactenVanKlant.last().first)
+            }
+
+        return Contactgegevens.of(vanKlantcontacten + vanZaak)
+    }
+
+    /** The adressen the partij gave for this zaak: those with the zaaknummer as referentie. */
+    private fun getAdressenOfZaak(
+        partijUuid: UUID?,
+        zaaknummer: String?,
+        properties: OpenKlantProperties,
+    ): List<DigitaalAdresResponse> =
+        if (partijUuid == null || zaaknummer.isNullOrBlank()) {
+            emptyList()
+        } else {
+            openKlantClient.getDigitaleAdressen(
+                DigitaalAdresQuery(
+                    mutableMapOf(
+                        DigitaalAdresQueryParamNames.VERSTREKTDOORPARTIJ_UUID.value to partijUuid.toString(),
+                        DigitaalAdresQueryParamNames.REFERENTIE.value to zaaknummer,
+                    ),
+                ),
+                properties,
+            )
+        }
+
     override fun postKlantcontact(
         klantcontactCreationInformation: KlantcontactCreationInformation,
         properties: OpenKlantProperties,
@@ -393,6 +456,7 @@ class DefaultOpenKlantService(
     }
 
     companion object {
+        private const val OBJECT_TYPE_ZAAK = "zaak"
         private val CONCURRENT_CREATE_STATUSES =
             setOf(HttpStatus.BAD_REQUEST.value(), HttpStatus.INTERNAL_SERVER_ERROR.value())
         private val logger = KotlinLogging.logger { }

@@ -17,6 +17,7 @@ import com.ritense.valtimoplugins.openklant.dto.CreateVertegenwoordigingRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresPatchRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
+import com.ritense.valtimoplugins.openklant.dto.ExpandedKlantcontact
 import com.ritense.valtimoplugins.openklant.dto.InterneTaak
 import com.ritense.valtimoplugins.openklant.dto.Klantcontact
 import com.ritense.valtimoplugins.openklant.dto.KlantcontactCreationRequest
@@ -189,6 +190,25 @@ class OpenKlantClient(
     ): List<Klantcontact> =
         if (hasKlantcontactFilter(query)) {
             listAll(OK_KLANTCONTACTEN_PATH, query.toOpenKlantQuery(), properties, Klantcontact::uuid)
+        } else {
+            emptyList()
+        }
+
+    /**
+     * As [getAllKlantcontacten], but with the betrokkenen and the digitale adressen they gave included, so they do not
+     * have to be fetched one by one.
+     */
+    fun getExpandedKlantcontacten(
+        query: KlantcontactQuery,
+        properties: OpenKlantProperties,
+    ): List<ExpandedKlantcontact> =
+        if (hasKlantcontactFilter(query)) {
+            listAll(
+                OK_KLANTCONTACTEN_PATH,
+                query.toOpenKlantQuery().add(EXPAND_PARAM, EXPAND_ADRESSEN_VAN_BETROKKENEN),
+                properties,
+                ExpandedKlantcontact::uuid,
+            )
         } else {
             emptyList()
         }
@@ -727,6 +747,8 @@ class OpenKlantClient(
         const val OK_VERTEGENWOORDIGINGEN_PATH = "vertegenwoordigingen"
 
         const val PAGE_PARAM = "page"
+        private const val EXPAND_PARAM = "expand"
+        private const val EXPAND_ADRESSEN_VAN_BETROKKENEN = "hadBetrokkenen,hadBetrokkenen.digitaleAdressen"
         private const val CODE_SOORT_OBJECT_ID_BSN = "bsn"
         const val MAX_PAGES = 100
         private val PAGING_PARAMS = setOf(PAGE_PARAM, "pageSize")

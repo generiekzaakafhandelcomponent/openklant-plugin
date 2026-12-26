@@ -2,6 +2,15 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
+## Nog niet uitgebracht
+
+- **`klant:emailadres` en `klant:telefoonnummer`.** De value resolver geeft nu ook het e-mailadres en het
+  telefoonnummer dat de klant het laatst voor de zaak heeft opgegeven, zodat een dossier daar geen eigen kopie van hoeft
+  te bewaren. Zie `plugin.md` voor de volgorde. `OpenKlantService` heeft de nieuwe methode
+  `getContactgegevens` (met een standaardimplementatie).
+- **`klant:contactgegevensHistorie`.** Wanneer en door wie het e-mailadres en telefoonnummer voor de zaak zijn toegevoegd
+  of gewijzigd, als platte lijst voor een tabel in een formulier of dossiertab.
+
 ## 3.0.0
 
 Vereist Valtimo 13.58.0 of hoger. De plugin is bijgewerkt naar Spring Boot 4 en Jackson 3 en werkt daardoor niet

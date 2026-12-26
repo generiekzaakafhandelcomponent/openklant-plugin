@@ -6,6 +6,8 @@ import com.ritense.plugin.service.PluginService
 import com.ritense.processdocument.domain.impl.OperatonProcessInstanceId
 import com.ritense.processdocument.service.ProcessDocumentService
 import com.ritense.valtimoplugins.openklant.dto.Klantcontact
+import com.ritense.valtimoplugins.openklant.model.Contactgegevens
+import com.ritense.valtimoplugins.openklant.model.ContactgegevensWijziging
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.plugin.OpenKlantPlugin
 import com.ritense.valtimoplugins.openklant.service.OpenKlantService
@@ -159,6 +161,50 @@ class OpenKlantValueResolverFactoryTest {
 
         // Assert
         assertEquals(reflectedResult, result)
+    }
+
+    @Test
+    fun `emailadres, telefoonnummer and historie should resolve with a single lookup`() {
+        // Arrange
+        val historie = listOf(wijziging("email", "klant@example.org"), wijziging("telefoonnummer", "0612345678"))
+        val reflectedHistorie = listOf(mapOf("adres" to "klant@example.org"), mapOf("adres" to "0612345678"))
+        val documentId = UUID.randomUUID().toString()
+        val zaakUuid = UUID.randomUUID()
+        val mockZaak = mockk<ZaakResponse>()
+        every { mockZaak.uuid } returns zaakUuid
+        every { mockZaak.identificatie } returns "ZAAK-2026-0000000001"
+        every { zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId)) } returns mockZaak
+        every { openKlantService.getContactgegevens(zaakUuid, "ZAAK-2026-0000000001", any()) } returns
+            Contactgegevens(historie)
+        every { reflectionUtil.deepReflectedMapOf(historie) } returns reflectedHistorie
+
+        // Act
+        val resolver = factory.createResolver(documentId)
+
+        // Assert
+        assertEquals("klant@example.org", resolver.apply("emailadres"))
+        assertEquals("0612345678", resolver.apply("telefoonnummer"))
+        assertEquals(reflectedHistorie, resolver.apply("contactgegevensHistorie"))
+        verify(exactly = 1) { openKlantService.getContactgegevens(any(), any(), any()) }
+    }
+
+    @Test
+    fun `emailadres, telefoonnummer and historie should resolve to null when Open Klant cannot be reached`() {
+        // Arrange
+        val documentId = UUID.randomUUID().toString()
+        val mockZaak = mockk<ZaakResponse>()
+        every { mockZaak.uuid } returns UUID.randomUUID()
+        every { mockZaak.identificatie } returns "ZAAK-2026-0000000001"
+        every { zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId)) } returns mockZaak
+        every { openKlantService.getContactgegevens(any(), any(), any()) } throws IllegalStateException("unreachable")
+
+        // Act
+        val resolver = factory.createResolver(documentId)
+
+        // Assert
+        assertNull(resolver.apply("emailadres"))
+        assertNull(resolver.apply("telefoonnummer"))
+        assertNull(resolver.apply("contactgegevensHistorie"))
     }
 
     @Test
@@ -437,6 +483,18 @@ class OpenKlantValueResolverFactoryTest {
             factory.handleValues(processInstanceId, variableScope, values)
         }
     }
+
+    private fun wijziging(
+        soort: String,
+        adres: String,
+    ) = ContactgegevensWijziging(
+        datum = "2026-12-01T08:05:00Z",
+        omschrijving = "toegevoegd",
+        soort = soort,
+        adres = adres,
+        kanaal = "webformulier",
+        actor = "",
+    )
 
     companion object {
         private val ENVIRONMENT_PROPERTIES =
