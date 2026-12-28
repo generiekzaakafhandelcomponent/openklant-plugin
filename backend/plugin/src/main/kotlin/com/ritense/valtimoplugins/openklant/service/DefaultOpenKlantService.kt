@@ -6,6 +6,7 @@ import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresPatchRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
 import com.ritense.valtimoplugins.openklant.dto.Klantcontact
 import com.ritense.valtimoplugins.openklant.dto.Partij
+import com.ritense.valtimoplugins.openklant.dto.PatchPartijRequest
 import com.ritense.valtimoplugins.openklant.mapper.toCreationRequest
 import com.ritense.valtimoplugins.openklant.mapper.toModel
 import com.ritense.valtimoplugins.openklant.mapper.toRequest
@@ -23,6 +24,7 @@ import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.model.PartijInformation
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import com.ritense.valtimoplugins.openklant.util.DigitaalAdresNormalizer
+import com.ritense.valtimoplugins.openklant.util.hasName
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -111,6 +113,33 @@ class DefaultOpenKlantService(
             logger.info { "Partij was created concurrently, using the existing one (uuid: '${existing.uuid}')" }
             existing
         }
+    }
+
+    override fun fillInMissingName(
+        partij: Partij,
+        naam: Partij.PartijIdentificatie,
+        properties: OpenKlantProperties,
+    ): Partij {
+        // Open Klant keeps the name per soort partij: a KVK-nummer can also belong to a persoon (an eenmanszaak), and
+        // the name of an organisatie does not fit there
+        val newName =
+            when (partij.soortPartij) {
+                Partij.SoortPartij.ORGANISATIE -> naam.naam?.let { Partij.PartijIdentificatie(naam = it) }
+                Partij.SoortPartij.PERSOON -> naam.contactnaam?.let { Partij.PartijIdentificatie(contactnaam = it) }
+                else -> null
+            }
+        if (newName == null || partij.hasName()) {
+            return partij
+        }
+        val updated =
+            openKlantClient.patchPartij(
+                partij.uuid,
+                // Without soortPartij Open Klant ignores the name without an error
+                PatchPartijRequest(soortPartij = partij.soortPartij, partijIdentificatie = newName),
+                properties,
+            )
+        logger.info { "Filled in the name of a partij that had none (uuid: '${partij.uuid}')" }
+        return updated
     }
 
     override fun getAllDigitaleAdressen(

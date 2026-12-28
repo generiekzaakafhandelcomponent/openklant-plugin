@@ -55,6 +55,7 @@ import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import com.ritense.valtimoplugins.openklant.service.OpenKlantService
 import com.ritense.valtimoplugins.openklant.util.ReflectionUtil
 import com.ritense.valtimoplugins.openklant.util.StringToBooleanDeserializer
+import com.ritense.valtimoplugins.openklant.util.hasName
 import com.ritense.valtimoplugins.openklant.util.toNestedUuidIfPresent
 import com.ritense.valtimoplugins.openklant.util.toNestedUuidList
 import com.ritense.valtimoplugins.openklant.util.toRequiredNestedUuid
@@ -134,7 +135,7 @@ class OpenKlantPlugin(
         title = "Get or create Partij",
         description =
             "Gets the partij with the given BSN (a persoon) or KVK-nummer (an organisatie) from Open Klant, " +
-                "or creates it when it does not exist yet",
+                "or creates it when it does not exist yet. Can fill in the name of an existing partij without one",
         activityTypes = [ActivityTypeWithEventName.SERVICE_TASK_START],
     )
     fun getOrCreatePartij(
@@ -147,6 +148,10 @@ class OpenKlantPlugin(
         @PluginActionProperty voorvoegselAchternaam: String? = null,
         @PluginActionProperty achternaam: String? = null,
         @PluginActionProperty resultPvName: String? = null,
+        // The form leaves optional fields as an empty string, see update-digitaal-adres
+        @JsonDeserialize(using = StringToBooleanDeserializer::class)
+        @PluginActionProperty legeNaamAanvullen: Boolean? = null,
+        @PluginActionProperty urlPvName: String? = null,
     ) {
         // Both can point to a process variable, so one process link serves inwoners and ondernemers alike:
         // whichever of the two has a value at runtime decides what is looked up.
@@ -159,7 +164,7 @@ class OpenKlantPlugin(
 
         logger.debug { "Getting or otherwise creating partij in Open Klant..." }
 
-        val partij =
+        val foundOrCreated =
             if (kvkValue != null) {
                 openKlantPluginService.getOrCreateOrganisatie(
                     kvkNummer = kvkValue,
@@ -180,7 +185,28 @@ class OpenKlantPlugin(
                 )
             }
 
+        // The BSN of a persoon goes with a contactnaam, the KVK-nummer of an organisatie with an organisatienaam
+        val partij =
+            if (legeNaamAanvullen == true) {
+                openKlantPluginService.fillInMissingName(
+                    partij = foundOrCreated,
+                    naam =
+                        if (kvkValue != null) {
+                            Partij.PartijIdentificatie(naam = organisatienaam.trimToNull())
+                        } else {
+                            Partij.PartijIdentificatie(
+                                contactnaam =
+                                    contactnaamOrNull(voorletters, voornaam, voorvoegselAchternaam, achternaam),
+                            )
+                        },
+                    properties = openKlantProperties,
+                )
+            } else {
+                foundOrCreated
+            }
+
         execution.setVariable(resultPvName.trimToNull() ?: OUTPUT_PARTIJ_UUID, partij.uuid.toString())
+        urlPvName.trimToNull()?.let { execution.setVariable(it, partij.url) }
 
         logger.info {
             "Successfully got or created partij in Open Klant (uuid: '${partij.uuid}', url: '${partij.url}')"
@@ -1992,19 +2018,6 @@ class OpenKlantPlugin(
 
     private fun Partij.SoortPartij.hasContactnaam(): Boolean =
         this == Partij.SoortPartij.PERSOON || this == Partij.SoortPartij.CONTACTPERSOON
-
-    /**
-     * A partij has a name as soon as one part of it is filled in. Parts that may be empty, such as the
-     * voorvoegselAchternaam, do not count against that.
-     */
-    private fun Partij?.hasName(): Boolean {
-        val identificatie = this?.partijIdentificatie ?: return false
-        val naamdelen =
-            identificatie.contactnaam
-                ?.let { listOf(it.voorletters, it.voornaam, it.voorvoegselAchternaam, it.achternaam) }
-                .orEmpty()
-        return !identificatie.naam.isNullOrBlank() || naamdelen.any { !it.isNullOrBlank() }
-    }
 
     /** The configured parts of a name, completed with the parts of the current name that were not configured. */
     private fun Contactnaam.completedWith(current: Contactnaam?): Contactnaam =

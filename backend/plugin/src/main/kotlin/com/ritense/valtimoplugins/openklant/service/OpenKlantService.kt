@@ -35,6 +35,17 @@ interface OpenKlantService {
         properties: OpenKlantProperties,
     ): Partij = throw UnsupportedOperationException("getOrCreateOrganisatie is not implemented by ${javaClass.name}")
 
+    /**
+     * Gives [partij] the [naam] when it has no name at all, and returns it. A partij that already has a part of a name
+     * stays as it is, as does an organisatie without a new naam and a persoon without a new contactnaam. Has a default
+     * so that other implementations of this interface keep compiling.
+     */
+    fun fillInMissingName(
+        partij: Partij,
+        naam: Partij.PartijIdentificatie,
+        properties: OpenKlantProperties,
+    ): Partij = throw UnsupportedOperationException("fillInMissingName is not implemented by ${javaClass.name}")
+
     fun getAllDigitaleAdressen(
         query: DigitaalAdresQuery,
         properties: OpenKlantProperties,

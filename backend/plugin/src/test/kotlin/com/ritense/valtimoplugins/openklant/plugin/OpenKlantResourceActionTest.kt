@@ -795,6 +795,63 @@ internal class OpenKlantResourceActionTest {
     }
 
     @Test
+    fun `get-or-create-partij leaves an existing partij alone unless legeNaamAanvullen is on`() {
+        every { openKlantService.getOrCreatePartij(any(), any()) } returns partij()
+
+        listOf(null, "false").forEach { value ->
+            invoke(
+                "get-or-create-partij",
+                mapOf("bsn" to "999990676", "achternaam" to "Dijk", "legeNaamAanvullen" to value),
+            )
+        }
+
+        verify(exactly = 0) { openKlantService.fillInMissingName(any(), any(), any()) }
+    }
+
+    @Test
+    fun `get-or-create-partij fills in the contactnaam of a persoon and stores the url`() {
+        val naam = slot<Partij.PartijIdentificatie>()
+        every { openKlantService.getOrCreatePartij(any(), any()) } returns partij()
+        every { openKlantService.fillInMissingName(any(), capture(naam), any()) } returns partij()
+
+        invoke(
+            "get-or-create-partij",
+            mapOf(
+                "bsn" to "999990676",
+                "kvkNummer" to "",
+                "voornaam" to "Jan",
+                "voorvoegselAchternaam" to "",
+                "achternaam" to "Dijk",
+                "legeNaamAanvullen" to "true",
+                "urlPvName" to "partijUrl",
+            ),
+        )
+
+        assertEquals(identificatie(contactnaam(null, "Jan", null, "Dijk")), naam.captured)
+        assertEquals(UUID_B, storedVariables["partijUuid"])
+        assertEquals("http://ok/partijen/$UUID_B", storedVariables["partijUrl"])
+    }
+
+    @Test
+    fun `get-or-create-partij fills in the organisatienaam of an organisatie`() {
+        val naam = slot<Partij.PartijIdentificatie>()
+        every { openKlantService.getOrCreateOrganisatie(any(), any(), any()) } returns partij()
+        every { openKlantService.fillInMissingName(any(), capture(naam), any()) } returns partij()
+
+        invoke(
+            "get-or-create-partij",
+            mapOf(
+                "kvkNummer" to "12345678",
+                "organisatienaam" to " Ritense ",
+                "achternaam" to "Dijk",
+                "legeNaamAanvullen" to "true",
+            ),
+        )
+
+        assertEquals(Partij.PartijIdentificatie(naam = "Ritense"), naam.captured)
+    }
+
+    @Test
     fun `get-or-create-partij needs exactly one of bsn and kvk-nummer`() {
         val neither = assertThrows<IllegalArgumentException> { invoke("get-or-create-partij", mapOf("bsn" to " ")) }
         val both =
