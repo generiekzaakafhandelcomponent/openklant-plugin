@@ -1,14 +1,18 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Betrokkene
 import com.ritense.valtimoplugins.openklant.dto.CreatePartijRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
+import com.ritense.valtimoplugins.openklant.dto.ExpandedKlantcontact
 import com.ritense.valtimoplugins.openklant.dto.ObjectReference
 import com.ritense.valtimoplugins.openklant.dto.Partij
+import com.ritense.valtimoplugins.openklant.dto.UuidAndUrlReference
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
+import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.model.PartijInformationImpl
@@ -23,6 +27,7 @@ import io.mockk.slot
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -633,6 +638,155 @@ class OpenKlantServiceTest {
         }
 
         assertEquals("0853ba19-7c5e-405b-af4a-60689c0b4e85", result.uuid.toString())
+    }
+
+    @Test
+    fun `getKlantcontactenOverzicht should return the klantcontacten of the zaak`() {
+        // ARRANGE
+        val zaakUuid = UUID.randomUUID()
+        val klantcontact = klantcontact(betrokkene(KLANT_PARTIJ_UUID, "0612345678"))
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns listOf(klantcontact)
+
+        // ACT
+        val overzicht = service.getKlantcontactenOverzicht(zaakUuid, testProperties)
+
+        // ASSERT
+        assertEquals(klantcontact.uuid.toString(), overzicht.single().uuid)
+        assertEquals("0612345678", overzicht.single().opgegevenAdressen)
+        verify {
+            client.getExpandedKlantcontacten(
+                KlantcontactQuery(objectTypeId = "zaak", objectUuid = zaakUuid.toString()),
+                testProperties,
+            )
+        }
+    }
+
+    @Test
+    fun `getContactgegevens should combine the adres of the zaak with the adres of the klantcontact`() {
+        // ARRANGE
+        val zaakUuid = UUID.randomUUID()
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns
+            listOf(klantcontact(betrokkene(KLANT_PARTIJ_UUID, telefoonnummer = "0612345678")))
+        every { client.getDigitaleAdressen(any(), testProperties) } returns
+            listOf(
+                defaultDigitaalAdres.copy(
+                    adres = "zaak@example.org",
+                    soortDigitaalAdres = SoortDigitaalAdres.EMAIL,
+                    referentie = "ZAAK-1",
+                ),
+            )
+
+        // ACT
+        val contactgegevens = service.getContactgegevens(zaakUuid, "ZAAK-1", testProperties)
+
+        // ASSERT
+        assertEquals("zaak@example.org", contactgegevens.emailadres)
+        assertEquals(
+            listOf("E-mailadres toegevoegd", "Telefoonnummer toegevoegd"),
+            contactgegevens.historie.map { it.omschrijving },
+        )
+        assertEquals("0612345678", contactgegevens.telefoonnummer)
+        verify {
+            client.getExpandedKlantcontacten(
+                KlantcontactQuery(objectTypeId = "zaak", objectUuid = zaakUuid.toString()),
+                testProperties,
+            )
+            client.getDigitaleAdressen(
+                DigitaalAdresQuery(
+                    mutableMapOf(
+                        "verstrektDoorPartij__uuid" to KLANT_PARTIJ_UUID.toString(),
+                        "referentie" to "ZAAK-1",
+                    ),
+                ),
+                testProperties,
+            )
+        }
+    }
+
+    @Test
+    fun `getContactgegevens should not return an adres of someone else than the klant of the zaak`() {
+        // ARRANGE, newest first as Open Klant does
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns
+            listOf(
+                klantcontact(
+                    betrokkene(KLANT_PARTIJ_UUID, "0600000001", rol = Betrokkene.Rol.VERTEGENWOORDIGER),
+                    betrokkene(UUID.randomUUID(), "0600000002"),
+                    betrokkene(null, "0600000003"),
+                ),
+                klantcontact(betrokkene(KLANT_PARTIJ_UUID, "0612345678")),
+            )
+        every { client.getDigitaleAdressen(any(), testProperties) } returns emptyList()
+
+        // ACT
+        val contactgegevens = service.getContactgegevens(UUID.randomUUID(), "ZAAK-1", testProperties)
+
+        // ASSERT
+        assertEquals("0612345678", contactgegevens.telefoonnummer)
+        assertNull(contactgegevens.emailadres)
+    }
+
+    @Test
+    fun `getContactgegevens should use the latest adres of a klant without a partij`() {
+        // ARRANGE
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns
+            listOf(
+                klantcontact(betrokkene(null, "0687654321")),
+                klantcontact(betrokkene(null, "0612345678")),
+            )
+
+        // ACT
+        val contactgegevens = service.getContactgegevens(UUID.randomUUID(), "ZAAK-1", testProperties)
+
+        // ASSERT
+        assertEquals("0687654321", contactgegevens.telefoonnummer)
+        verify(exactly = 0) { client.getDigitaleAdressen(any(), any()) }
+    }
+
+    @Test
+    fun `getContactgegevens should not look for an adres of the zaak without a zaaknummer`() {
+        // ARRANGE
+        every { client.getExpandedKlantcontacten(any(), testProperties) } returns
+            listOf(klantcontact(betrokkene(KLANT_PARTIJ_UUID, "0612345678")))
+
+        // ACT
+        val contactgegevens = service.getContactgegevens(UUID.randomUUID(), null, testProperties)
+
+        // ASSERT
+        assertEquals("0612345678", contactgegevens.telefoonnummer)
+        assertNull(contactgegevens.emailadres)
+        verify(exactly = 0) { client.getDigitaleAdressen(any(), any()) }
+    }
+
+    private fun klantcontact(vararg betrokkenen: ExpandedKlantcontact.ExpandedBetrokkene) =
+        ExpandedKlantcontact(
+            uuid = UUID.randomUUID(),
+            url = "https://example.com",
+            expand = ExpandedKlantcontact.Expand(hadBetrokkenen = betrokkenen.toList()),
+        )
+
+    private fun betrokkene(
+        partijUuid: UUID?,
+        telefoonnummer: String,
+        rol: Betrokkene.Rol = Betrokkene.Rol.KLANT,
+    ) = ExpandedKlantcontact.ExpandedBetrokkene(
+        uuid = UUID.randomUUID(),
+        url = "https://example.com",
+        wasPartij = partijUuid?.let { UuidAndUrlReference(it, "https://example.com") },
+        rol = rol,
+        expand =
+            ExpandedKlantcontact.BetrokkeneExpand(
+                digitaleAdressen =
+                    listOf(
+                        defaultDigitaalAdres.copy(
+                            adres = telefoonnummer,
+                            soortDigitaalAdres = SoortDigitaalAdres.TELEFOONNUMMER,
+                        ),
+                    ),
+            ),
+    )
+
+    private companion object {
+        val KLANT_PARTIJ_UUID: UUID = UUID.fromString("5e1a1e60-3a7c-4f6e-9d53-0d6a4c0c7a11")
     }
 }
 

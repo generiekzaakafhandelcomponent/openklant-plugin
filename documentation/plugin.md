@@ -11,6 +11,10 @@ De Open Klant plug-in verzorgt:
 - Value resolver:
     - `klant:klantcontacten`
     - `klant:klantcontactenOrNull`
+    - `klant:klantcontactenOverzicht`
+    - `klant:emailadres`
+    - `klant:telefoonnummer`
+    - `klant:contactgegevensHistorie`
 - Custom tabblad component:
     - Het tonen van klantcontacten
 
@@ -571,12 +575,95 @@ Voorbeeld `*.processlink.json`:
 #### Ophalen klantcontacten via Open-Zaaknummer (UUID): value resolver:
 
 Klantcontacten via Zaak UUID kunnen ook worden opgehaald via een value resolver.
-Hiervoor zijn twee mogelijkheden:
+Hiervoor zijn drie mogelijkheden:
 
 - `klant:klantcontacten`: Haalt contactgeschiedenis op basis van zaak uuid, als er geen klantcontacten is, dan wordt er
   een lege lijst doorgegeven.
 - `klant:klantcontactenOrNull` : Haalt contactgeschiedenis op basis van zaak uuid, als er geen klantcontacten is, dan
   wordt `null` doorgegeven.
+- `klant:klantcontactenOverzicht`: dezelfde klantcontacten als platte lijst om te tonen, nieuwste eerst, ook met wie er
+  contact was en wat eruit volgde.
+
+Bij de eerste twee staat van de betrokkenen, interne taken en onderwerpobjecten alleen een verwijzing (`uuid` en `url`).
+`klant:klantcontactenOverzicht` haalt die gegevens in hetzelfde verzoek op en geeft ze klaar voor gebruik door:
+
+```json
+[
+    {
+        "uuid": "8a4f0c1e-6d0b-4b7e-9c55-0f3c1f0f7a01",
+        "nummer": "0000000012",
+        "plaatsgevondenOp": "2026-12-08T13:20:00Z",
+        "kanaal": "telefoon",
+        "onderwerp": "Terugbelpoging",
+        "inhoud": "Voicemail ingesproken",
+        "indicatieContactGelukt": "false",
+        "vertrouwelijk": "true",
+        "actor": "Asha Miller",
+        "betrokkene": "Jamie de Vries, Kantoor & Co",
+        "rol": "vertegenwoordiger",
+        "opgegevenAdressen": "0612345678",
+        "aantalBijlagen": 0,
+        "interneTaakStatus": "te_verwerken",
+        "vervolgOpDatum": "2026-12-01T08:05:00Z",
+        "vervolgOpOnderwerp": "Graag terugbellen"
+    }
+]
+```
+
+- `actor`, `betrokkene` en `opgegevenAdressen` zijn leeg als er niets bekend is. Zijn het er meer, dan staan ze achter
+  elkaar.
+- `interneTaakStatus` is `te_verwerken` zolang er een interne taak openstaat, daarna `verwerkt`, en `null` zonder interne
+  taak. Zo is te zien of er nog moet worden teruggebeld.
+- `vervolgOpDatum` en `vervolgOpOnderwerp` komen van het eerdere klantcontact bij dezelfde zaak (`wasKlantcontact`).
+- Ja/nee-waarden zijn tekst (`"true"` of `"false"`), zoals bij de andere twee.
+- De lijst bevat geen identificatie of adres van de betrokkene, maar wel namen en contactgegevens. Gebruik hem dus
+  alleen waar je die ook toont.
+- De waarde is `null` als Open Klant niet bereikbaar is. Er staat dan een waarschuwing in het log.
+
+#### Ophalen e-mailadres en telefoonnummer van de klant bij een zaak: value resolver:
+
+- `klant:emailadres`: het e-mailadres dat de klant het laatst voor deze zaak heeft opgegeven.
+- `klant:telefoonnummer`: idem, het telefoonnummer.
+- `klant:contactgegevensHistorie`: wanneer en door wie deze gegevens zijn toegevoegd of gewijzigd, nieuwste eerst.
+
+Zo hoeft een dossier geen eigen kopie van deze gegevens te bewaren. Per soort wordt één adres gekozen, in deze volgorde:
+
+1. het laatste adres dat de klant bij een klantcontact van deze zaak gaf (`verstrektDoorBetrokkene`);
+2. het adres van de partij met het zaaknummer als `referentie`.
+
+Alleen adressen die voor deze zaak zijn opgegeven tellen mee. Een standaardadres of een adres uit een andere zaak wordt
+niet gebruikt.
+
+De klant is de partij van het eerste klantcontact bij de zaak met rol `klant`. Heeft geen van de klantcontacten een
+partij, dan telt elke betrokkene met rol `klant`. Een adres van een `vertegenwoordiger` wordt nooit gebruikt.
+
+`klant:contactgegevensHistorie` is een platte lijst, zodat een formulier of dossiertab hem zonder code in een tabel kan
+tonen, bijvoorbeeld in een Data Grid van Form.io of een tabelwidget:
+
+```json
+[
+    {
+        "datum": "2026-12-08T13:20:00Z",
+        "omschrijving": "E-mailadres gewijzigd",
+        "soort": "email",
+        "adres": "nieuw@example.org",
+        "kanaal": "telefoon",
+        "actor": "Asha Miller"
+    }
+]
+```
+
+- `omschrijving` is `E-mailadres` of `Telefoonnummer`, met `toegevoegd` voor de eerste keer en daarna `gewijzigd`. Twee
+  keer hetzelfde adres achter elkaar telt niet als wijziging.
+- `datum`, `kanaal` en `actor` komen van het klantcontact. `actor` is leeg als er geen actor bij was, zoals bij een
+  webformulier.
+- Open Klant bewaart niet wanneer een adres van een partij is opgegeven. Het adres met het zaaknummer als `referentie`
+  krijgt daarom de gegevens van het eerste klantcontact.
+- Een klantcontact dat uit Open Klant is verwijderd, staat ook niet meer in de lijst.
+
+De waarde is `null` als er geen adres is; bij de historie is dat een lege lijst. Is Open Klant niet bereikbaar, dan zijn
+alle drie `null` en staat er een waarschuwing in het log. De waarden zijn alleen te lezen. Toon ze in een formulier
+daarom in een veld dat niet wordt opgeslagen.
 
 ### Implementatie contactgeschiedenis tabblad
 

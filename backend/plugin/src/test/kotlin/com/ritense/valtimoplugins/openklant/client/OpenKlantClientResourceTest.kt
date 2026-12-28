@@ -231,6 +231,43 @@ internal class OpenKlantClientResourceTest {
     }
 
     @Test
+    fun `getExpandedKlantcontacten includes the resources that hang on the klantcontact`() {
+        enqueueBody("""{"count":1,"next":null,"previous":null,"results":[$EXPANDED_KLANTCONTACT_JSON]}""")
+
+        val klantcontacten =
+            client.getExpandedKlantcontacten(
+                KlantcontactQuery(objectTypeId = "zaak", objectUuid = ZAAK_UUID),
+                properties,
+            )
+
+        assertEquals("telefoon", klantcontacten.single().kanaal)
+        assertEquals("2026-01-01T09:00:00Z", klantcontacten.single().plaatsgevondenOp)
+        val expand = klantcontacten.single().expand!!
+        val betrokkene = expand.hadBetrokkenen!!.single()
+        assertEquals(Betrokkene.Rol.KLANT, betrokkene.rol)
+        assertEquals(PARTIJ_UUID, betrokkene.wasPartij!!.uuid.toString())
+        assertEquals(listOf("klant@example.org"), betrokkene.expand!!.digitaleAdressen!!.map { it.adres })
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/klantinteracties/api/v1/klantcontacten", url.encodedPath)
+        assertEquals(InterneTaakStatus.TE_VERWERKEN, expand.leiddeTotInterneTaken!!.single().status)
+        val wasKlantcontact = expand.gingOverOnderwerpobjecten!!.single().wasKlantcontact!!
+        assertEquals(KLANTCONTACT_UUID, wasKlantcontact.uuid.toString())
+        assertEquals(
+            "hadBetrokkenen,hadBetrokkenen.digitaleAdressen,leiddeTotInterneTaken,gingOverOnderwerpobjecten",
+            url.queryParameter("expand"),
+        )
+        assertEquals(ZAAK_UUID, url.queryParameter("onderwerpobject__onderwerpobjectidentificatorObjectId"))
+    }
+
+    @Test
+    fun `getExpandedKlantcontacten does not call Open Klant without a bsn, object or partij`() {
+        val klantcontacten = client.getExpandedKlantcontacten(KlantcontactQuery(objectTypeId = "zaak"), properties)
+
+        assertTrue(klantcontacten.isEmpty())
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `getAllKlantcontacten does not call Open Klant without a bsn, object or partij`() {
         val klantcontacten = client.getAllKlantcontacten(KlantcontactQuery(objectTypeId = "zaak"), properties)
 
@@ -774,6 +811,7 @@ internal class OpenKlantClientResourceTest {
         const val REKENINGNUMMER_UUID = "1c1c000b-0000-4000-8000-00000000000b"
         const val VERTEGENWOORDIGING_UUID = "1c1c000c-0000-4000-8000-00000000000c"
         const val OTHER_KLANTCONTACT_UUID = "1c1c000e-0000-4000-8000-00000000000e"
+        const val ZAAK_UUID = "1c1c000f-0000-4000-8000-00000000000f"
 
         val MEDEWERKER_ACTOR_JSON =
             """
@@ -808,6 +846,30 @@ internal class OpenKlantClientResourceTest {
              "leiddeTotInterneTaken":[],"nummer":"0000000001","referentienummer":null,"kanaal":"telefoon",
              "onderwerp":"Vraag over aanvraag","inhoud":"","reactie":"","indicatieContactGelukt":true,
              "taal":"nld","vertrouwelijk":false,"plaatsgevondenOp":"2026-01-01T09:00:00Z","metadata":{}}
+            """.trimIndent()
+
+        val EXPANDED_KLANTCONTACT_JSON =
+            """
+            {"uuid":"$KLANTCONTACT_UUID","url":"http://ok/klantcontacten/$KLANTCONTACT_UUID",
+             "hadBetrokkenen":[{"uuid":"1c1c000d-0000-4000-8000-00000000000d","url":"http://ok/betrokkenen/x"}],
+             "kanaal":"telefoon","onderwerp":"Vraag over aanvraag","plaatsgevondenOp":"2026-01-01T09:00:00Z",
+             "_expand":{"hadBetrokkenen":[
+               {"uuid":"1c1c000d-0000-4000-8000-00000000000d","url":"http://ok/betrokkenen/x",
+                "wasPartij":{"uuid":"$PARTIJ_UUID","url":"http://ok/partijen/$PARTIJ_UUID"},
+                "digitaleAdressen":[{"uuid":"1c1c0010-0000-4000-8000-000000000010","url":"http://ok/adressen/x"}],
+                "volledigeNaam":"Jamie de Vries","rol":"klant","initiator":true,
+                "_expand":{"digitaleAdressen":[
+                  {"uuid":"1c1c0010-0000-4000-8000-000000000010","url":"http://ok/adressen/x",
+                   "verstrektDoorBetrokkene":{"uuid":"1c1c000d-0000-4000-8000-00000000000d",
+                                              "url":"http://ok/betrokkenen/x"},
+                   "verstrektDoorPartij":null,"adres":"klant@example.org","soortDigitaalAdres":"email",
+                   "isStandaardAdres":false,"omschrijving":"","referentie":"","verificatieDatum":null}]}}],
+               "leiddeTotInterneTaken":[
+                 {"uuid":"$INTERNE_TAAK_UUID","url":"http://ok/internetaken/$INTERNE_TAAK_UUID",
+                  "gevraagdeHandeling":"Terugbellen","toelichting":"Bel na 14 uur","status":"te_verwerken"}],
+               "gingOverOnderwerpobjecten":[
+                 {"uuid":"1c1c0011-0000-4000-8000-000000000011","url":"http://ok/onderwerpobjecten/x",
+                  "wasKlantcontact":{"uuid":"$KLANTCONTACT_UUID","url":"http://ok/klantcontacten/x"}}]}}
             """.trimIndent()
 
         val PARTIJ_JSON =

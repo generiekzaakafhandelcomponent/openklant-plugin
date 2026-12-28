@@ -3,13 +3,16 @@ package com.ritense.valtimoplugins.openklant.resolver
 import com.ritense.plugin.service.PluginService
 import com.ritense.processdocument.domain.impl.OperatonProcessInstanceId
 import com.ritense.processdocument.service.ProcessDocumentService
+import com.ritense.valtimoplugins.openklant.model.Contactgegevens
 import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.plugin.OpenKlantPlugin
 import com.ritense.valtimoplugins.openklant.service.OpenKlantService
 import com.ritense.valtimoplugins.openklant.util.ReflectionUtil
 import com.ritense.valueresolver.ValueResolverFactory
+import com.ritense.zakenapi.domain.ZaakResponse
 import com.ritense.zakenapi.service.ZaakDocumentService
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.annotations.VisibleForTesting
 import org.operaton.bpm.engine.delegate.VariableScope
 import java.util.UUID
@@ -26,12 +29,19 @@ class OpenKlantValueResolverFactory(
     override fun supportedPrefix(): String = "klant"
 
     override fun createResolver(documentId: String): Function<String, Any?> {
-        val zaakUuid = zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId)).uuid
+        val zaak = zaakDocumentService.getZaakByDocumentIdOrThrow(UUID.fromString(documentId))
+        val zaakUuid = zaak.uuid
+        // Resolved once, so a form with the e-mailadres, telefoonnummer and historie costs a single lookup
+        val contactgegevens by lazy { getContactgegevensOrNull(zaak) }
 
         return Function { requestedValue ->
             when (requestedValue) {
                 "klantcontacten" -> getKlantcontacten(zaakUuid)
                 "klantcontactenOrNull" -> getKlantcontactenOrNull(zaakUuid)
+                "klantcontactenOverzicht" -> getKlantcontactenOverzichtOrNull(zaakUuid)
+                "emailadres" -> contactgegevens?.emailadres
+                "telefoonnummer" -> contactgegevens?.telefoonnummer
+                "contactgegevensHistorie" -> contactgegevens?.historie?.let { reflectionUtil.deepReflectedMapOf(it) }
 
                 else -> throw IllegalArgumentException("Unknown Open Klant column with name: $requestedValue")
             }
@@ -65,6 +75,25 @@ class OpenKlantValueResolverFactory(
         }.getOrNull()
             ?.let { reflectionUtil.deepReflectedMapOf(it) }
 
+    private fun getKlantcontactenOverzichtOrNull(zaakUuid: UUID): Any? =
+        runCatching {
+            openKlantService.getKlantcontactenOverzicht(zaakUuid, openKlantProperties())
+        }.onFailure {
+            logger.warn(it) { "Could not resolve the overzicht of klantcontacten of zaak $zaakUuid from Open Klant" }
+        }.getOrNull()
+            ?.let { reflectionUtil.deepReflectedMapOf(it) }
+
+    private fun getContactgegevensOrNull(zaak: ZaakResponse): Contactgegevens? =
+        runCatching {
+            openKlantService.getContactgegevens(
+                zaakUuid = zaak.uuid,
+                zaaknummer = zaak.identificatie,
+                properties = openKlantProperties(),
+            )
+        }.onFailure {
+            logger.warn(it) { "Could not resolve the contactgegevens of zaak ${zaak.uuid} from Open Klant" }
+        }.getOrNull()
+
     @VisibleForTesting
     internal fun openKlantProperties(): OpenKlantProperties =
         openKlantPropertiesFromPluginConfiguration()
@@ -92,6 +121,8 @@ class OpenKlantValueResolverFactory(
         )
 
     companion object {
+        private val logger = KotlinLogging.logger { }
+
         private const val OBJECT_TYPE_ID = "zaak"
 
         internal const val MISSING_CONFIGURATION_MESSAGE =
