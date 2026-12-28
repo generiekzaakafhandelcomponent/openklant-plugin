@@ -400,6 +400,12 @@ alleen bij het aanmaken te zetten. De naam van een partij regelt `update-partij`
 * `delete-klantcontact` verwijdert ook de betrokkenen, onderwerpobjecten en interne taken van dat
   klantcontact; het klantcontact verdwijnt daarmee uit de contactgeschiedenis.
 
+De digitale adressen die een betrokkene bij het klantcontact opgaf, blijven bij `delete-klantcontact` in Open Klant
+staan, zonder betrokkene. Hoort zo'n adres niet ook bij een partij, dan is niet meer te zien van wie het was. Met
+`"digitaleAdressenVerwijderen": true` verwijdert de actie eerst die adressen en daarna het klantcontact. Een adres dat
+ook bij een partij hoort, blijft altijd staan. Mislukt het halverwege, dan staat het klantcontact er nog en gaat een
+nieuwe poging verder met de adressen die er nog zijn.
+
 `delete-actor` verwijdert de koppelingen met klantcontacten, maar laat interne taken bestaan zonder
 toegewezen actor. De configuratieschermen van deze drie acties waarschuwen hier expliciet voor.
 

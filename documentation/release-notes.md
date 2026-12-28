@@ -2,6 +2,14 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
+## Nog niet uitgebracht
+
+- **`delete-klantcontact` kan de digitale adressen meenemen.** Verwijder je een klantcontact, dan blijven de adressen die
+  een betrokkene daarbij opgaf zonder eigenaar in Open Klant staan. Met de nieuwe eigenschap
+  `digitaleAdressenVerwijderen` gaan ze mee. Een adres dat ook bij een partij hoort, blijft staan. Zonder deze eigenschap
+  verandert er niets. `OpenKlantService` heeft de nieuwe methode `deleteKlantcontactWithDigitaleAdressen` (met een
+  standaardimplementatie).
+
 ## 3.0.0
 
 Vereist Valtimo 13.58.0 of hoger. De plugin is bijgewerkt naar Spring Boot 4 en Jackson 3 en werkt daardoor niet

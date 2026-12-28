@@ -68,6 +68,16 @@ describe('DeleteKlantcontactComponent', () => {
         expect(configurations).toEqual([validConfig]);
     });
 
+    it('should keep the choice to delete the digitale adressen as well', () => {
+        const configurations: unknown[] = [];
+        component.configuration.subscribe(configuration => configurations.push(configuration));
+
+        component.formValueChange({...validConfig, digitaleAdressenVerwijderen: 'true'});
+        save$.next();
+
+        expect(configurations).toEqual([{uuid: 'x', digitaleAdressenVerwijderen: 'true'}]);
+    });
+
     it('should not emit the configuration on save when it is invalid', () => {
         const configurations: unknown[] = [];
         component.configuration.subscribe(configuration => configurations.push(configuration));
