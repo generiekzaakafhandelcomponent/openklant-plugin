@@ -2,7 +2,7 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
-## Nog niet uitgebracht
+## 3.1.0
 
 - **`klant:emailadres` en `klant:telefoonnummer`.** De value resolver geeft nu ook het e-mailadres en het
   telefoonnummer dat de klant het laatst voor de zaak heeft opgegeven, zodat een dossier daar geen eigen kopie van hoeft
