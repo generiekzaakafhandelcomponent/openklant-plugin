@@ -1,6 +1,8 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Actor
+import com.ritense.valtimoplugins.openklant.dto.CreateActorRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresPatchRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
@@ -20,6 +22,7 @@ import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.KvkIdentificator
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
+import com.ritense.valtimoplugins.openklant.model.OpenKlantQuery
 import com.ritense.valtimoplugins.openklant.model.PartijInformation
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import com.ritense.valtimoplugins.openklant.util.DigitaalAdresNormalizer
@@ -246,6 +249,37 @@ class DefaultOpenKlantService(
                 patchData = request.toRequest(),
                 properties = properties,
             ).toModel()
+
+    override fun getOrCreateActor(
+        request: CreateActorRequest,
+        properties: OpenKlantProperties,
+    ): GetOrCreateResult<Actor> {
+        val identificator = request.actoridentificator
+        // Without all four an actor from another register could match, so nothing is looked up on a part of them
+        val filters =
+            listOf(
+                "actoridentificatorObjectId" to identificator?.objectId,
+                "actoridentificatorCodeObjecttype" to identificator?.codeObjecttype,
+                "actoridentificatorCodeRegister" to identificator?.codeRegister,
+                "actoridentificatorCodeSoortObjectId" to identificator?.codeSoortObjectId,
+            )
+        require(filters.none { (_, value) -> value.isNullOrBlank() }) {
+            "An objectId, codeObjecttype, codeRegister and codeSoortObjectId are required to get or create an actor"
+        }
+
+        // Open Klant does not keep an actoridentificator unique, so GZAC processes take turns to look up and create
+        val key = filters.joinToString(separator = ":", prefix = "actor:") { (_, value) -> value.orEmpty() }
+        return digitaalAdresLock.withLock(key) {
+            // Open Klant lists actoren newest first (ordering -pk, checked in 2.19.2), so the last one is the oldest
+            val actoren = openKlantClient.getActoren(OpenKlantQuery.of(*filters.toTypedArray()), properties)
+            val existing = actoren.lastOrNull { it.indicatieActief != false } ?: actoren.lastOrNull()
+            if (existing != null) {
+                GetOrCreateResult(existing, created = false)
+            } else {
+                GetOrCreateResult(openKlantClient.createActor(request, properties), created = true)
+            }
+        }
+    }
 
     override fun getAllKlantcontacten(
         query: KlantcontactQuery,

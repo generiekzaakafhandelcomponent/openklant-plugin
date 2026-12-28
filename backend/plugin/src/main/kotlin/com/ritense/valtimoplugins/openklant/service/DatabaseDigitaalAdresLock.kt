@@ -97,11 +97,11 @@ class DatabaseDigitaalAdresLock(
     private fun lockFailure(e: SQLException): Exception {
         val reason =
             when (e.sqlState) {
-                LOCK_NOT_AVAILABLE -> "another process has been creating the same digitaal adres for more than $timeout"
+                LOCK_NOT_AVAILABLE -> "another process has been creating the same object for more than $timeout"
                 DEADLOCK_DETECTED -> "deadlock, this transaction holds a lock that the process it waits for wants"
                 else -> return e
             }
-        return IllegalStateException("Could not lock the digitaal adres: $reason", e)
+        return IllegalStateException("Could not lock the object in Open Klant: $reason", e)
     }
 
     private fun query(
@@ -128,7 +128,7 @@ class DatabaseDigitaalAdresLock(
             }
         if (!isPostgres) {
             logger.warn {
-                "The GZAC database is not PostgreSQL: get-or-create-digitaal-adres only locks within this GZAC instance"
+                "The GZAC database is not PostgreSQL: get-or-create actions only lock within this GZAC instance"
             }
         }
         postgres = isPostgres

@@ -2,6 +2,14 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
+## Nog niet uitgebracht
+
+- **Nieuwe actie `get-or-create-actor`.** Geeft de bestaande actor met de opgegeven identificator terug of maakt hem
+  aan. Een proces hoeft dus niet meer zelf te zoeken, te kiezen en aan te maken. GZAC-processen doen dat na elkaar,
+  onder hetzelfde slot in de GZAC-database als bij `get-or-create-digitaal-adres`, zodat twee processen tegelijk geen
+  dubbele actor maken. Een bestaande actor wordt niet bijgewerkt. `OpenKlantService` heeft de nieuwe methode
+  `getOrCreateActor` (met een standaardimplementatie).
+
 ## 3.0.0
 
 Vereist Valtimo 13.58.0 of hoger. De plugin is bijgewerkt naar Spring Boot 4 en Jackson 3 en werkt daardoor niet

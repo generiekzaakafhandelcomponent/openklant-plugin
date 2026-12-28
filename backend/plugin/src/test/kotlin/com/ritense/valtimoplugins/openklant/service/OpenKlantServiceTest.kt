@@ -1,9 +1,12 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Actor
+import com.ritense.valtimoplugins.openklant.dto.CreateActorRequest
 import com.ritense.valtimoplugins.openklant.dto.CreatePartijRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
+import com.ritense.valtimoplugins.openklant.dto.Identificator
 import com.ritense.valtimoplugins.openklant.dto.ObjectReference
 import com.ritense.valtimoplugins.openklant.dto.Partij
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
@@ -11,6 +14,7 @@ import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
+import com.ritense.valtimoplugins.openklant.model.OpenKlantQuery
 import com.ritense.valtimoplugins.openklant.model.PartijInformationImpl
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import io.mockk.MockKAnnotations
@@ -135,6 +139,32 @@ class OpenKlantServiceTest {
         uuid: UUID,
         adres: String,
     ) = defaultDigitaalAdres.copy(uuid = uuid, adres = adres, soortDigitaalAdres = SoortDigitaalAdres.EMAIL)
+
+    private val inactiefUuid = UUID.fromString("0a0a0003-0000-4000-8000-000000000003")
+
+    private val actorRequest =
+        CreateActorRequest(
+            naam = "Jamie de Vries",
+            soortActor = Actor.SoortActor.MEDEWERKER,
+            actoridentificator =
+                Identificator(
+                    objectId = "j.vries@example.com",
+                    codeObjecttype = "mdw",
+                    codeRegister = "gzac",
+                    codeSoortObjectId = "email",
+                ),
+        )
+
+    private fun actor(
+        uuid: UUID,
+        indicatieActief: Boolean = true,
+    ) = Actor(
+        uuid = uuid,
+        url = "https://example.com/actoren/$uuid",
+        naam = "Jamie de Vries",
+        soortActor = Actor.SoortActor.MEDEWERKER,
+        indicatieActief = indicatieActief,
+    )
 
     private val digitaalAdres =
         DigitaalAdres(
@@ -379,6 +409,87 @@ class OpenKlantServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
         assertEquals(listOf(lookupError), exception.suppressed.toList())
+    }
+
+    @Test
+    fun `getOrCreateActor returns the oldest active actor with the actoridentificator`() {
+        val query = slot<OpenKlantQuery>()
+        // Open Klant lists newest first
+        every { client.getActoren(capture(query), testProperties) } returns
+            listOf(actor(nieuwerUuid), actor(ouderUuid), actor(inactiefUuid, indicatieActief = false))
+
+        val result = service.getOrCreateActor(actorRequest, testProperties)
+
+        assertFalse(result.created)
+        assertEquals(ouderUuid, result.value.uuid)
+        assertEquals(
+            mapOf(
+                "actoridentificatorObjectId" to "j.vries@example.com",
+                "actoridentificatorCodeObjecttype" to "mdw",
+                "actoridentificatorCodeRegister" to "gzac",
+                "actoridentificatorCodeSoortObjectId" to "email",
+            ),
+            query.captured.queryParams.toMap(),
+        )
+        verify(exactly = 0) { client.createActor(any(), any()) }
+    }
+
+    @Test
+    fun `getOrCreateActor returns an inactive actor rather than creating a second one`() {
+        every { client.getActoren(any(), testProperties) } returns
+            listOf(actor(inactiefUuid, indicatieActief = false))
+
+        val result = service.getOrCreateActor(actorRequest, testProperties)
+
+        assertFalse(result.created)
+        assertEquals(inactiefUuid, result.value.uuid)
+        verify(exactly = 0) { client.createActor(any(), any()) }
+    }
+
+    @Test
+    fun `getOrCreateActor creates the actor when there is none`() {
+        every { client.getActoren(any(), testProperties) } returns emptyList()
+        every { client.createActor(actorRequest, testProperties) } returns actor(nieuwerUuid)
+
+        val result = service.getOrCreateActor(actorRequest, testProperties)
+
+        assertTrue(result.created)
+        assertEquals(nieuwerUuid, result.value.uuid)
+    }
+
+    @Test
+    fun `getOrCreateActor looks up and creates under a lock on the actoridentificator`() {
+        val lock = RecordingLock()
+        val lockedService = DefaultOpenKlantService(client, partijFactory, klantContactFactory, lock)
+        every { client.getActoren(any(), testProperties) } answers {
+            assertTrue(lock.held, "looked up outside the lock")
+            emptyList()
+        }
+        every { client.createActor(any(), testProperties) } answers {
+            assertTrue(lock.held, "created outside the lock")
+            actor(nieuwerUuid)
+        }
+
+        lockedService.getOrCreateActor(actorRequest, testProperties)
+
+        assertEquals(listOf("actor:j.vries@example.com:mdw:gzac:email"), lock.keys)
+    }
+
+    @Test
+    fun `getOrCreateActor refuses an incomplete actoridentificator instead of matching another actor`() {
+        val identificator = checkNotNull(actorRequest.actoridentificator)
+        listOf(
+            null,
+            identificator.copy(objectId = " "),
+            identificator.copy(codeObjecttype = null),
+            identificator.copy(codeRegister = null),
+            identificator.copy(codeSoortObjectId = null),
+        ).forEach { incomplete ->
+            assertThrows<IllegalArgumentException>("$incomplete") {
+                service.getOrCreateActor(actorRequest.copy(actoridentificator = incomplete), testProperties)
+            }
+        }
+        verify(exactly = 0) { client.getActoren(any(), any()) }
     }
 
     @Test

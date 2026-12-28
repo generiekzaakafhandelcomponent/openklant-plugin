@@ -1,5 +1,7 @@
 package com.ritense.valtimoplugins.openklant.service
 
+import com.ritense.valtimoplugins.openklant.dto.Actor
+import com.ritense.valtimoplugins.openklant.dto.CreateActorRequest
 import com.ritense.valtimoplugins.openklant.dto.Klantcontact
 import com.ritense.valtimoplugins.openklant.dto.Partij
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
@@ -67,6 +69,17 @@ interface OpenKlantService {
         request: DigitaalAdresPatch,
         properties: OpenKlantProperties,
     ): DigitaalAdres
+
+    /**
+     * Returns the actor with the actoridentificator of [request], or creates it. An active actor goes before an
+     * inactive one, and the oldest goes first. An existing actor is not updated. Has a default so that other
+     * implementations of this interface keep compiling.
+     */
+    fun getOrCreateActor(
+        request: CreateActorRequest,
+        properties: OpenKlantProperties,
+    ): GetOrCreateResult<Actor> =
+        throw UnsupportedOperationException("getOrCreateActor is not implemented by ${javaClass.name}")
 
     fun getAllKlantcontacten(
         query: KlantcontactQuery,

@@ -19,6 +19,7 @@ import {DeletePartijComponent} from './components/delete-partij/delete-partij.co
 import {DeleteKlantcontactComponent} from './components/delete-klantcontact/delete-klantcontact.component';
 import {DeleteActorComponent} from './components/delete-actor/delete-actor.component';
 import {CreateActorComponent} from './components/create-actor/create-actor.component';
+import {GetOrCreateActorComponent} from './components/get-or-create-actor/get-or-create-actor.component';
 import {UpdateActorComponent} from './components/update-actor/update-actor.component';
 import {CreateActorKlantcontactComponent} from './components/create-actorklantcontact/create-actorklantcontact.component';
 import {UpdateActorKlantcontactComponent} from './components/update-actorklantcontact/update-actorklantcontact.component';
@@ -93,6 +94,7 @@ const openKlantPluginSpecification: PluginSpecification = {
         'delete-klantcontact': DeleteKlantcontactComponent,
         'delete-actor': DeleteActorComponent,
         'create-actor': CreateActorComponent,
+        'get-or-create-actor': GetOrCreateActorComponent,
         'update-actor': UpdateActorComponent,
         'create-actorklantcontact': CreateActorKlantcontactComponent,
         'update-actorklantcontact': UpdateActorKlantcontactComponent,
@@ -231,6 +233,10 @@ const openKlantPluginSpecification: PluginSpecification = {
             'get-actoren': 'Actoren ophalen (beta)',
             'get-actor': 'Actor ophalen (beta)',
             'create-actor': 'Actor aanmaken (beta)',
+            'get-or-create-actor': 'Actor ophalen of aanmaken (beta)',
+            'get-or-create-actorDescription': 'Geeft de actor terug met deze identificator, of maakt hem aan. Een bestaande actor wordt niet bijgewerkt. Vul alle vier de velden van de identificator in: daarmee wordt de actor gezocht. Zo ontstaat er per medewerker één actor, ook als twee processen tegelijk lopen.',
+            getOrCreateActorResultTooltip: 'De procesvariabele waarin de UUID van de gevonden of aangemaakte actor komt.',
+            getOrCreateActorCreatedTooltip: 'Krijgt true als de actor nieuw is aangemaakt en false als hij al bestond.',
             'update-actor': 'Actor bijwerken (beta)',
             'delete-actor': 'Actor verwijderen (beta)',
             'get-actorklantcontacten': 'Actorklantcontacten ophalen (beta)',
@@ -484,6 +490,10 @@ const openKlantPluginSpecification: PluginSpecification = {
             'get-actoren': 'Retrieve actoren (beta)',
             'get-actor': 'Retrieve an actor (beta)',
             'create-actor': 'Create an actor (beta)',
+            'get-or-create-actor': 'Get or create actor (beta)',
+            'get-or-create-actorDescription': 'Returns the actor with this identificator, or creates it. An existing actor is not updated. Fill in all four fields of the identificator: the actor is looked up by them. This gives every employee a single actor, also when two processes run at the same time.',
+            getOrCreateActorResultTooltip: 'The process variable that receives the UUID of the found or created actor.',
+            getOrCreateActorCreatedTooltip: 'Receives true when the actor was created and false when it already existed.',
             'update-actor': 'Update an actor (beta)',
             'delete-actor': 'Delete an actor (beta)',
             'get-actorklantcontacten': 'Retrieve actorklantcontacten (beta)',
