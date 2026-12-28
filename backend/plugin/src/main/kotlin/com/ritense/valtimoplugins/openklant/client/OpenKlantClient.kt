@@ -53,6 +53,7 @@ import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
 import org.springframework.web.client.RestClientResponseException
 import org.springframework.web.client.body
 import org.springframework.web.server.ResponseStatusException
@@ -593,19 +594,51 @@ class OpenKlantClient(
                 ?: throw IllegalStateException("Error patching $path with uuid $uuid: response body was null")
         }
 
+    /**
+     * Deletes the object, or does nothing when Open Klant no longer has it: a process step that is retried after a
+     * failure can come across an object that its first attempt already deleted.
+     */
     private fun delete(
         path: String,
         uuid: UUID,
         properties: OpenKlantProperties,
     ) {
         execute("deleting $path with uuid: $uuid") {
-            restClient(properties = properties)
-                .delete()
-                .uri("$path/$uuid")
-                .retrieve()
-                .toBodilessEntity()
+            try {
+                restClient(properties = properties)
+                    .delete()
+                    .uri("$path/$uuid")
+                    .retrieve()
+                    .toBodilessEntity()
+            } catch (e: RestClientResponseException) {
+                if (e.statusCode.value() != HttpStatus.NOT_FOUND.value() || !canList(path, properties)) {
+                    throw e
+                }
+                logger.info { "Nothing to delete: $path with uuid '$uuid' does not exist in Open Klant" }
+            }
         }
     }
+
+    /**
+     * Whether Open Klant lists the objects of [path]. A 404 on an object alone is not enough to call it deleted: a wrong
+     * URL or a proxy also answers with 404, and then the object may still be there. The error code in the response cannot
+     * tell them apart, as GZAC drops the body of an error response when it logs the request.
+     */
+    private fun canList(
+        path: String,
+        properties: OpenKlantProperties,
+    ): Boolean =
+        try {
+            restClient(properties = properties)
+                .get()
+                .uri("$path?$PAGE_SIZE_PARAM=1")
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .body<Page<Any>>() != null
+        } catch (e: RestClientException) {
+            logger.warn(e) { "Cannot tell whether an object is gone: $path cannot be listed" }
+            false
+        }
 
     /** Runs [block], translating the Open Klant error responses into a [ResponseStatusException]. */
     private inline fun <T> execute(
@@ -727,9 +760,10 @@ class OpenKlantClient(
         const val OK_VERTEGENWOORDIGINGEN_PATH = "vertegenwoordigingen"
 
         const val PAGE_PARAM = "page"
+        private const val PAGE_SIZE_PARAM = "pageSize"
         private const val CODE_SOORT_OBJECT_ID_BSN = "bsn"
         const val MAX_PAGES = 100
-        private val PAGING_PARAMS = setOf(PAGE_PARAM, "pageSize")
+        private val PAGING_PARAMS = setOf(PAGE_PARAM, PAGE_SIZE_PARAM)
 
         private val logger = KotlinLogging.logger { }
     }

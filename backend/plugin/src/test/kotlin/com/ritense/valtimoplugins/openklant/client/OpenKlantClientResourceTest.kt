@@ -35,6 +35,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.node.ObjectNode
@@ -373,6 +374,78 @@ internal class OpenKlantClientResourceTest {
         val request = server.takeRequest()
         assertEquals("DELETE", request.method)
         assertEquals("/klantinteracties/api/v1/actoren/$uuid", request.path)
+    }
+
+    @Test
+    fun `delete succeeds when Open Klant no longer has the object`() {
+        server.enqueue(MockResponse().setResponseCode(404))
+        enqueuePage()
+
+        client.deleteActor(UUID.fromString(ACTOR_UUID), properties)
+
+        assertEquals("DELETE", server.takeRequest().method)
+        val check = server.takeRequest()
+        assertEquals("GET", check.method)
+        assertEquals("/klantinteracties/api/v1/actoren?pageSize=1", check.path)
+    }
+
+    @Test
+    fun `delete succeeds when the body of the 404 is dropped, as GZAC does when it logs the request`() {
+        val gzacClient =
+            OpenKlantClient(
+                RestClient.builder().requestInterceptor { request, body, execution ->
+                    val response = execution.execute(request, body)
+                    if (response.statusCode.isError) {
+                        throw HttpClientErrorException(response.statusCode, response.statusText)
+                    }
+                    response
+                },
+            )
+        server.enqueue(MockResponse().setResponseCode(404))
+        enqueuePage()
+
+        gzacClient.deleteActor(UUID.fromString(ACTOR_UUID), properties)
+
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `delete fails on a 404 when the resource itself cannot be found either`() {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(404))
+
+        val exception =
+            assertThrows<ResponseStatusException> {
+                client.deleteActor(UUID.fromString(ACTOR_UUID), properties)
+            }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+    }
+
+    @Test
+    fun `delete fails on a 404 when something other than Open Klant answers`() {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setHeader(HttpHeaders.CONTENT_TYPE, "text/html").setBody("<h1>Welcome</h1>"))
+
+        val exception =
+            assertThrows<ResponseStatusException> {
+                client.deleteActor(UUID.fromString(ACTOR_UUID), properties)
+            }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
+    }
+
+    @Test
+    fun `delete still fails when Open Klant refuses it`() {
+        server.enqueue(MockResponse().setResponseCode(403))
+
+        val exception =
+            assertThrows<ResponseStatusException> {
+                client.deleteActor(UUID.fromString(ACTOR_UUID), properties)
+            }
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.statusCode)
+        assertEquals(1, server.requestCount)
     }
 
     // Actorklantcontacten
