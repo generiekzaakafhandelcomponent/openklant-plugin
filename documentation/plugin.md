@@ -400,6 +400,11 @@ alleen bij het aanmaken te zetten. De naam van een partij regelt `update-partij`
 * `delete-klantcontact` verwijdert ook de betrokkenen, onderwerpobjecten en interne taken van dat
   klantcontact; het klantcontact verdwijnt daarmee uit de contactgeschiedenis.
 
+Bestaat het object niet (meer), dan is een `delete-*`-actie gewoon klaar en staat er een regel in de log. Een stap die
+na een storing opnieuw wordt geprobeerd, loopt dus niet vast op wat de eerste poging al had verwijderd. Bij een
+`404` haalt de plugin eerst nog een regel van de lijst met dat soort objecten op. Lukt dat niet, bijvoorbeeld door een
+verkeerde URL, dan is niet zeker dat het object weg is en mislukt de stap. Elke andere fout laat de stap ook mislukken.
+
 `delete-actor` verwijdert de koppelingen met klantcontacten, maar laat interne taken bestaan zonder
 toegewezen actor. De configuratieschermen van deze drie acties waarschuwen hier expliciet voor.
 

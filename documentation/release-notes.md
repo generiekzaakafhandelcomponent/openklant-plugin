@@ -2,6 +2,13 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
+## Nog niet uitgebracht
+
+- **Gewijzigd gedrag bij verwijderen.** Een `delete-*`-actie slaagt nu ook als het object al niet meer in Open Klant
+  staat. Voorheen gaf Open Klant dan een `404` en mislukte de stap. Een stap die na een storing opnieuw werd geprobeerd,
+  bleef daardoor hangen op iets wat al weg was. Een `404` door een verkeerde URL geeft nog steeds
+  een fout: de plugin kijkt eerst of Open Klant dat soort objecten wel kent.
+
 ## 3.0.0
 
 Vereist Valtimo 13.58.0 of hoger. De plugin is bijgewerkt naar Spring Boot 4 en Jackson 3 en werkt daardoor niet
