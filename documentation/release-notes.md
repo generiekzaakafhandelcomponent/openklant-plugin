@@ -2,6 +2,13 @@
 
 Overzicht van wijzigingen per versie van de Open Klant-plugin.
 
+## Nog niet uitgebracht
+
+- **`get-or-create-partij` kan een lege naam aanvullen.** Met de nieuwe eigenschap `legeNaamAanvullen` krijgt een
+  bestaande partij zonder naam de naam uit de actie. Een naam die er al staat, ook een deel ervan, blijft staan. Zonder
+  deze eigenschap verandert er niets. Nieuw is ook `urlPvName`, voor de URL van de partij. `OpenKlantService` heeft de
+  nieuwe methode `fillInMissingName` (met een standaardimplementatie).
+
 ## 3.0.0
 
 Vereist Valtimo 13.58.0 of hoger. De plugin is bijgewerkt naar Spring Boot 4 en Jackson 3 en werkt daardoor niet

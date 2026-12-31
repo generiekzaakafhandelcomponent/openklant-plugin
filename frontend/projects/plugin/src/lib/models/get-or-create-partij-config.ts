@@ -6,5 +6,7 @@ export interface GetOrCreatePartijConfig {
   voornaam?: string;
   voorvoegselAchternaam?: string;
   achternaam?: string;
+  legeNaamAanvullen?: string;
   resultPvName?: string;
+  urlPvName?: string;
 }

@@ -1,11 +1,13 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Contactnaam
 import com.ritense.valtimoplugins.openklant.dto.CreatePartijRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
 import com.ritense.valtimoplugins.openklant.dto.ObjectReference
 import com.ritense.valtimoplugins.openklant.dto.Partij
+import com.ritense.valtimoplugins.openklant.dto.PatchPartijRequest
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
@@ -130,6 +132,10 @@ class OpenKlantServiceTest {
 
     private val ouderUuid = UUID.fromString("0a0a0001-0000-4000-8000-000000000001")
     private val nieuwerUuid = UUID.fromString("0a0a0002-0000-4000-8000-000000000002")
+
+    private val naamVanJan =
+        Partij.PartijIdentificatie(contactnaam = Contactnaam(null, "Jan", "van", "Dijk"))
+    private val naamVanRitense = Partij.PartijIdentificatie(naam = "Ritense")
 
     private fun email(
         uuid: UUID,
@@ -419,6 +425,68 @@ class OpenKlantServiceTest {
             assertThrows<IllegalArgumentException>(kvk) { service.getOrCreateOrganisatie(kvk, null, testProperties) }
         }
         verify(exactly = 0) { client.getPartijByKvkNummer(any(), any()) }
+    }
+
+    @Test
+    fun `fillInMissingName gives a persoon without a name the contactnaam`() {
+        val request = slot<PatchPartijRequest>()
+        val leeg = Partij.PartijIdentificatie(contactnaam = Contactnaam("", "", "", ""))
+        val renamed = defaultPartij.copy(partijIdentificatie = naamVanJan)
+        every { client.patchPartij(defaultPartij.uuid, capture(request), testProperties) } returns renamed
+
+        listOf(null, leeg).forEach { identificatie ->
+            val partij = defaultPartij.copy(partijIdentificatie = identificatie)
+
+            assertEquals(renamed, service.fillInMissingName(partij, naamVanJan, testProperties))
+        }
+
+        // Open Klant only applies a name together with the soort
+        assertEquals(Partij.SoortPartij.PERSOON, request.captured.soortPartij)
+        assertEquals(naamVanJan, request.captured.partijIdentificatie)
+        verify(exactly = 2) { client.patchPartij(any(), any(), any()) }
+    }
+
+    @Test
+    fun `fillInMissingName gives an organisatie without a name the organisatienaam`() {
+        val request = slot<PatchPartijRequest>()
+        val organisatie =
+            defaultPartij.copy(
+                soortPartij = Partij.SoortPartij.ORGANISATIE,
+                partijIdentificatie = Partij.PartijIdentificatie(naam = ""),
+            )
+        every { client.patchPartij(any(), capture(request), testProperties) } returns organisatie
+
+        service.fillInMissingName(organisatie, naamVanRitense, testProperties)
+
+        assertEquals(Partij.SoortPartij.ORGANISATIE, request.captured.soortPartij)
+        assertEquals(naamVanRitense, request.captured.partijIdentificatie)
+    }
+
+    @Test
+    fun `fillInMissingName keeps a name that is already there, also when it is only a part`() {
+        val partij =
+            defaultPartij.copy(
+                partijIdentificatie =
+                    Partij.PartijIdentificatie(contactnaam = Contactnaam(null, null, null, "Dijk")),
+            )
+
+        assertEquals(partij, service.fillInMissingName(partij, naamVanJan, testProperties))
+        verify(exactly = 0) { client.patchPartij(any(), any(), any()) }
+    }
+
+    @Test
+    fun `fillInMissingName does nothing without a new name`() {
+        val geenNaam = Partij.PartijIdentificatie()
+
+        assertEquals(defaultPartij, service.fillInMissingName(defaultPartij, geenNaam, testProperties))
+        verify(exactly = 0) { client.patchPartij(any(), any(), any()) }
+    }
+
+    @Test
+    fun `fillInMissingName does not put an organisatienaam on a persoon`() {
+        // An eenmanszaak: found by its KVK-nummer, but registered as a persoon
+        assertEquals(defaultPartij, service.fillInMissingName(defaultPartij, naamVanRitense, testProperties))
+        verify(exactly = 0) { client.patchPartij(any(), any(), any()) }
     }
 
     @Test

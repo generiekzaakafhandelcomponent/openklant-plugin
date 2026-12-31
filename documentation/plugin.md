@@ -453,9 +453,17 @@ procesvariabele verwijzen, zodat één proceskoppeling inwoners en ondernemers b
 Een lege BSN geeft een fout; voorheen werd dan een willekeurige partij gevonden. Een KVK-nummer bestaat uit 8 cijfers.
 De plugin zoekt het KVK-nummer bij elke soort partij: Open Klant houdt een KVK-nummer uniek over alle partijen en
 staat het bijvoorbeeld ook toe bij een persoon (een eenmanszaak). Is er geen partij, dan wordt een organisatie
-aangemaakt. Een bestaande partij wordt niet bijgewerkt. Maken twee processen tegelijk dezelfde partij aan, dan
+aangemaakt. Een bestaande partij wordt niet bijgewerkt, behalve met `legeNaamAanvullen` (zie hieronder). Maken twee processen tegelijk dezelfde partij aan, dan
 weigert Open Klant de tweede; de plugin zoekt dan opnieuw en geeft de bestaande partij terug. Bij een andere fout
 (bijvoorbeeld geen toegang) gebeurt dat niet. Vestigingen (`vestigingsnummer`) worden niet ondersteund.
+
+Een partij kan al bestaan zonder naam, bijvoorbeeld doordat een ander systeem alleen het BSN heeft vastgelegd. Met
+`"legeNaamAanvullen": true` krijgt zo'n partij de naam uit de actie: de naamvelden bij een BSN, `organisatienaam` bij een
+KVK-nummer. Heeft de partij al een naam, of een deel ervan, dan blijft die staan. Hoort het KVK-nummer bij een persoon
+(een eenmanszaak), dan wordt de organisatienaam daar niet ingevuld. Het kost alleen een extra verzoek als er echt iets
+wordt aangevuld.
+
+De UUID van de partij komt in `resultPvName` (standaard `partijUuid`), de URL in `urlPvName` als je die invult.
 
 ### Velden die naar een ander object verwijzen
 

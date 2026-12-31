@@ -58,6 +58,10 @@ describe('GetOrCreatePartijComponent', () => {
     expect(validityOf({bsn: 'pv:bsn', kvkNummer: 'pv:kvkNummer'})).toEqual([true]);
   });
 
+  it('should keep the choice to fill in an empty name', () => {
+    expect(validityOf({bsn: 'pv:bsn', legeNaamAanvullen: 'true', urlPvName: 'partijUrl'})).toEqual([true]);
+  });
+
   it('should reject a configuration without BSN and KVK-nummer', () => {
     expect(validityOf({voornaam: 'Jan'})).toEqual([false]);
   });

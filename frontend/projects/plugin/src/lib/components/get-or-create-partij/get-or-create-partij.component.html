@@ -64,6 +64,14 @@
             [disabled]="obs.disabled"
             [required]="false"
     ></v-input>
+    <v-input
+            name="legeNaamAanvullen"
+            [title]="'legeNaamAanvullen' | pluginTranslate : pluginId | async"
+            [tooltip]="'legeNaamAanvullenTooltip' | pluginTranslate : pluginId | async"
+            [defaultValue]="obs.prefill?.legeNaamAanvullen"
+            [disabled]="obs.disabled"
+            [required]="false"
+    ></v-input>
 
     <v-input
         name="resultPvName"
@@ -71,6 +79,17 @@
         [tooltip]="'resultPvNameTooltip' | pluginTranslate: pluginId | async"
         [margin]="true"
         [defaultValue]="obs.prefill?.resultPvName"
+        [disabled]="obs.disabled"
+        [required]="false"
+    >
+    </v-input>
+
+    <v-input
+        name="urlPvName"
+        [title]="'urlPvName' | pluginTranslate: pluginId | async"
+        [tooltip]="'urlPvNameTooltip' | pluginTranslate: pluginId | async"
+        [margin]="true"
+        [defaultValue]="obs.prefill?.urlPvName"
         [disabled]="obs.disabled"
         [required]="false"
     >
