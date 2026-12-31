@@ -1234,13 +1234,22 @@ class OpenKlantPlugin(
     @PluginAction(
         key = "delete-klantcontact",
         title = "Delete klantcontact (beta)",
-        description = "Deletes a klantcontact from Open Klant by its UUID" + BETA_NOTICE,
+        description =
+            "Deletes a klantcontact from Open Klant by its UUID, if configured together with the digitale adressen " +
+                "that only belong to this klantcontact" + BETA_NOTICE,
         activityTypes = [ActivityTypeWithEventName.SERVICE_TASK_START],
     )
     fun deleteKlantcontact(
         @PluginActionProperty uuid: String? = null,
+        // The form leaves optional fields as an empty string, see update-digitaal-adres
+        @JsonDeserialize(using = StringToBooleanDeserializer::class)
+        @PluginActionProperty digitaleAdressenVerwijderen: Boolean? = null,
     ) = deleteByUuid("klantcontact", uuid.toRequiredUuid("uuid")) {
-        openKlantClient.deleteKlantcontact(it, openKlantProperties)
+        if (digitaleAdressenVerwijderen == true) {
+            openKlantPluginService.deleteKlantcontactWithDigitaleAdressen(it, openKlantProperties)
+        } else {
+            openKlantClient.deleteKlantcontact(it, openKlantProperties)
+        }
     }
 
     // Onderwerpobjecten

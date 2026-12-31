@@ -19,4 +19,15 @@
     >
     </v-input>
 
+    <v-input
+        name="digitaleAdressenVerwijderen"
+        [title]="'digitaleAdressenVerwijderen' | pluginTranslate: pluginId | async"
+        [tooltip]="'digitaleAdressenVerwijderenTooltip' | pluginTranslate: pluginId | async"
+        [margin]="true"
+        [defaultValue]="obs.prefill?.digitaleAdressenVerwijderen"
+        [disabled]="obs.disabled"
+        [required]="false"
+    >
+    </v-input>
+
 </v-form>

@@ -12,6 +12,7 @@ import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
 import com.ritense.valtimoplugins.openklant.model.PartijInformation
+import java.util.UUID
 
 interface OpenKlantService {
     fun storeContactInformation(
@@ -72,6 +73,18 @@ interface OpenKlantService {
         query: KlantcontactQuery,
         properties: OpenKlantProperties,
     ): List<Klantcontact>
+
+    /**
+     * Deletes the klantcontact and the digitale adressen that only its betrokkenen provided. An adres that also belongs
+     * to a partij stays. Has a default so that other implementations of this interface keep compiling.
+     */
+    fun deleteKlantcontactWithDigitaleAdressen(
+        klantcontactUuid: UUID,
+        properties: OpenKlantProperties,
+    ): Unit =
+        throw UnsupportedOperationException(
+            "deleteKlantcontactWithDigitaleAdressen is not implemented by ${javaClass.name}",
+        )
 
     fun postKlantcontact(
         klantcontactCreationInformation: KlantcontactCreationInformation,

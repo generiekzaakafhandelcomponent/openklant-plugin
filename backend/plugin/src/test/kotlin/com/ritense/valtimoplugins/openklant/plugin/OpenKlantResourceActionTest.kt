@@ -852,6 +852,26 @@ internal class OpenKlantResourceActionTest {
         assertTrue(storedVariables.isEmpty())
     }
 
+    @Test
+    fun `delete-klantcontact leaves the digitale adressen alone unless configured`() {
+        listOf(null, "false").forEach { value ->
+            invoke("delete-klantcontact", mapOf("uuid" to UUID_A, "digitaleAdressenVerwijderen" to value))
+        }
+
+        verify(exactly = 2) { client.deleteKlantcontact(UUID.fromString(UUID_A), any()) }
+        verify(exactly = 0) { openKlantService.deleteKlantcontactWithDigitaleAdressen(any(), any()) }
+    }
+
+    @Test
+    fun `delete-klantcontact deletes the digitale adressen as well when configured`() {
+        invoke("delete-klantcontact", mapOf("uuid" to UUID_A, "digitaleAdressenVerwijderen" to "true"))
+
+        verify(exactly = 1) {
+            openKlantService.deleteKlantcontactWithDigitaleAdressen(UUID.fromString(UUID_A), any())
+        }
+        verify(exactly = 0) { client.deleteKlantcontact(any(), any()) }
+    }
+
     // Validation
 
     @Test

@@ -1,16 +1,19 @@
 package com.ritense.valtimoplugins.openklant.service
 
 import com.ritense.valtimoplugins.openklant.client.OpenKlantClient
+import com.ritense.valtimoplugins.openklant.dto.Betrokkene
 import com.ritense.valtimoplugins.openklant.dto.CreatePartijRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresCreationRequest
 import com.ritense.valtimoplugins.openklant.dto.DigitaalAdresResponse
 import com.ritense.valtimoplugins.openklant.dto.ObjectReference
 import com.ritense.valtimoplugins.openklant.dto.Partij
+import com.ritense.valtimoplugins.openklant.dto.UuidAndUrlReference
 import com.ritense.valtimoplugins.openklant.model.ContactInformation
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdres
 import com.ritense.valtimoplugins.openklant.model.DigitaalAdresQuery
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
+import com.ritense.valtimoplugins.openklant.model.OpenKlantQuery
 import com.ritense.valtimoplugins.openklant.model.PartijInformationImpl
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import io.mockk.MockKAnnotations
@@ -21,6 +24,7 @@ import io.mockk.just
 import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -130,6 +134,31 @@ class OpenKlantServiceTest {
 
     private val ouderUuid = UUID.fromString("0a0a0001-0000-4000-8000-000000000001")
     private val nieuwerUuid = UUID.fromString("0a0a0002-0000-4000-8000-000000000002")
+
+    private val klantcontactUuid = UUID.fromString("0b0b0001-0000-4000-8000-000000000001")
+
+    private fun adresUuid(nummer: Int) = UUID.fromString("0c0c000$nummer-0000-4000-8000-00000000000$nummer")
+
+    private fun reference(uuid: UUID) = ObjectReference(uuid = uuid, url = "https://example.com/$uuid")
+
+    private fun betrokkene(uuid: UUID) =
+        Betrokkene(
+            uuid = uuid,
+            url = "https://example.com/betrokkenen/$uuid",
+            hadKlantcontact = UuidAndUrlReference(klantcontactUuid, "https://example.com"),
+            digitaleAdressen = emptyList(),
+            volledigeNaam = "Jan van Dijk",
+            rol = Betrokkene.Rol.KLANT,
+            initiator = true,
+        )
+
+    private fun contactAdres(
+        uuid: UUID,
+        betrokkeneUuid: UUID,
+    ) = email(uuid, "jan@voorbeeld.nl").copy(verstrektDoorBetrokkene = reference(betrokkeneUuid))
+
+    private fun adressenOf(betrokkene: Betrokkene) =
+        DigitaalAdresQuery(mutableMapOf("verstrektDoorBetrokkene__uuid" to betrokkene.uuid.toString()))
 
     private fun email(
         uuid: UUID,
@@ -576,6 +605,65 @@ class OpenKlantServiceTest {
 
         assertEquals(betrokkene.toString(), query.captured.queryParams["verstrektDoorBetrokkene__uuid"])
         assertFalse(query.captured.queryParams.containsKey("verstrektDoorPartij__uuid"))
+    }
+
+    @Test
+    fun `deleteKlantcontactWithDigitaleAdressen deletes the adressen of every betrokkene before the klantcontact`() {
+        val klant = betrokkene(ouderUuid)
+        val vertegenwoordiger = betrokkene(nieuwerUuid)
+        val query = slot<OpenKlantQuery>()
+        every { client.getBetrokkenen(capture(query), testProperties) } returns listOf(klant, vertegenwoordiger)
+        every { client.getDigitaleAdressen(adressenOf(klant), testProperties) } returns
+            listOf(contactAdres(adresUuid(1), klant.uuid), contactAdres(adresUuid(2), klant.uuid))
+        every { client.getDigitaleAdressen(adressenOf(vertegenwoordiger), testProperties) } returns
+            listOf(contactAdres(adresUuid(3), vertegenwoordiger.uuid))
+        every { client.deleteDigitaalAdres(any(), testProperties) } just runs
+        every { client.deleteKlantcontact(any(), testProperties) } just runs
+
+        service.deleteKlantcontactWithDigitaleAdressen(klantcontactUuid, testProperties)
+
+        assertEquals(mapOf("hadKlantcontact__uuid" to klantcontactUuid.toString()), query.captured.queryParams.toMap())
+        verifyOrder {
+            client.deleteDigitaalAdres(adresUuid(1), testProperties)
+            client.deleteDigitaalAdres(adresUuid(2), testProperties)
+            client.deleteDigitaalAdres(adresUuid(3), testProperties)
+            client.deleteKlantcontact(klantcontactUuid, testProperties)
+        }
+    }
+
+    @Test
+    fun `deleteKlantcontactWithDigitaleAdressen keeps an adres of a partij and of someone else`() {
+        val klant = betrokkene(ouderUuid)
+        val vanPartij =
+            contactAdres(adresUuid(1), klant.uuid).copy(verstrektDoorPartij = reference(defaultPartij.uuid))
+        val vanEenAnder = contactAdres(adresUuid(2), nieuwerUuid)
+        val vanNiemand = contactAdres(adresUuid(3), klant.uuid).copy(verstrektDoorBetrokkene = null)
+        every { client.getBetrokkenen(any(), testProperties) } returns listOf(klant)
+        every { client.getDigitaleAdressen(any(), testProperties) } returns
+            listOf(vanPartij, vanEenAnder, vanNiemand)
+        every { client.deleteKlantcontact(any(), testProperties) } just runs
+
+        service.deleteKlantcontactWithDigitaleAdressen(klantcontactUuid, testProperties)
+
+        verify(exactly = 0) { client.deleteDigitaalAdres(any(), any()) }
+        verify(exactly = 1) { client.deleteKlantcontact(klantcontactUuid, testProperties) }
+    }
+
+    @Test
+    fun `deleteKlantcontactWithDigitaleAdressen keeps the klantcontact when an adres cannot be deleted`() {
+        val klant = betrokkene(ouderUuid)
+        every { client.getBetrokkenen(any(), testProperties) } returns listOf(klant)
+        every { client.getDigitaleAdressen(any(), testProperties) } returns
+            listOf(contactAdres(adresUuid(1), klant.uuid))
+        every { client.deleteDigitaalAdres(any(), testProperties) } throws
+            ResourceAccessException("Open Klant is not reachable")
+
+        assertThrows<ResourceAccessException> {
+            service.deleteKlantcontactWithDigitaleAdressen(klantcontactUuid, testProperties)
+        }
+
+        // The klantcontact is still there, so a retry can find the adressen again
+        verify(exactly = 0) { client.deleteKlantcontact(any(), any()) }
     }
 
     @Test

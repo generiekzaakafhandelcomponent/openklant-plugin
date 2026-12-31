@@ -20,6 +20,7 @@ import com.ritense.valtimoplugins.openklant.model.KlantcontactQuery
 import com.ritense.valtimoplugins.openklant.model.KvkIdentificator
 import com.ritense.valtimoplugins.openklant.model.NestedUuid
 import com.ritense.valtimoplugins.openklant.model.OpenKlantProperties
+import com.ritense.valtimoplugins.openklant.model.OpenKlantQuery
 import com.ritense.valtimoplugins.openklant.model.PartijInformation
 import com.ritense.valtimoplugins.openklant.model.SoortDigitaalAdres
 import com.ritense.valtimoplugins.openklant.util.DigitaalAdresNormalizer
@@ -27,6 +28,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @Service
 class DefaultOpenKlantService(
@@ -252,6 +254,35 @@ class DefaultOpenKlantService(
         properties: OpenKlantProperties,
     ): List<Klantcontact> = openKlantClient.getAllKlantcontacten(query, properties)
 
+    override fun deleteKlantcontactWithDigitaleAdressen(
+        klantcontactUuid: UUID,
+        properties: OpenKlantProperties,
+    ) {
+        // The adressen go first: Open Klant deletes the betrokkenen along with the klantcontact and only empties the
+        // reference to them in the adressen, so afterwards these can no longer be found. A step that fails halfway and
+        // is retried finds the ones that are left.
+        val betrokkenen =
+            openKlantClient.getBetrokkenen(
+                OpenKlantQuery.of(HAD_KLANTCONTACT_UUID to klantcontactUuid.toString()),
+                properties,
+            )
+        val adressen =
+            betrokkenen.flatMap { betrokkene ->
+                val query = DigitaalAdresQuery()
+                query.add(
+                    DigitaalAdresQueryParamNames.VERSTREKTDOORBETROKKENE_UUID.value,
+                    betrokkene.uuid.toString(),
+                )
+                openKlantClient
+                    .getDigitaleAdressen(query, properties)
+                    // Never delete an adres of someone else, whatever the filter returned
+                    .filter { it.verstrektDoorBetrokkene?.uuid == betrokkene.uuid && it.verstrektDoorPartij == null }
+            }
+        adressen.forEach { openKlantClient.deleteDigitaalAdres(it.uuid, properties) }
+        openKlantClient.deleteKlantcontact(klantcontactUuid, properties)
+        logger.info { "Deleted ${adressen.size} digitale adressen along with klantcontact '$klantcontactUuid'" }
+    }
+
     override fun postKlantcontact(
         klantcontactCreationInformation: KlantcontactCreationInformation,
         properties: OpenKlantProperties,
@@ -393,6 +424,7 @@ class DefaultOpenKlantService(
     }
 
     companion object {
+        private const val HAD_KLANTCONTACT_UUID = "hadKlantcontact__uuid"
         private val CONCURRENT_CREATE_STATUSES =
             setOf(HttpStatus.BAD_REQUEST.value(), HttpStatus.INTERNAL_SERVER_ERROR.value())
         private val logger = KotlinLogging.logger { }
