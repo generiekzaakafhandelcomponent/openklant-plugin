@@ -403,6 +403,33 @@ alleen bij het aanmaken te zetten. De naam van een partij regelt `update-partij`
 `delete-actor` verwijdert de koppelingen met klantcontacten, maar laat interne taken bestaan zonder
 toegewezen actor. De configuratieschermen van deze drie acties waarschuwen hier expliciet voor.
 
+### Actor ophalen of aanmaken
+
+`get-or-create-actor` geeft de actor terug met de opgegeven identificator, of maakt hem aan. Zo krijgt een medewerker
+één actor, ook als hij vaker een klantcontact vastlegt.
+
+```json
+"actionProperties": {
+    "naam": "pv:medewerkerNaam",
+    "soortActor": "medewerker",
+    "objectId": "pv:medewerkerEmail",
+    "codeObjecttype": "mdw",
+    "codeRegister": "gzac",
+    "codeSoortObjectId": "email",
+    "resultPvName": "actorUuid",
+    "createdPvName": "actorAangemaakt"
+}
+```
+
+De vier velden van de identificator zijn verplicht: op een deel ervan zoeken kan een actor uit een ander register
+opleveren. Een bestaande actor wordt niet bijgewerkt. Zijn er al meer actoren met dezelfde identificator, dan telt de
+oudste actieve. Is er alleen een inactieve actor, dan geeft de actie die terug en komt er geen tweede bij. De UUID komt
+in `resultPvName`; `createdPvName` (optioneel) krijgt `true` als de actor nieuw is.
+
+Open Klant houdt de identificator van een actor niet uniek. Daarom zoekt en maakt de actie de actor aan onder hetzelfde
+slot in de GZAC-database als [`get-or-create-digitaal-adres`](#digitaal-adres-ophalen-of-aanmaken), met dezelfde
+beperking op MySQL. Systemen buiten GZAC vallen niet onder dat slot.
+
 ### Klantcontacten aanmaken
 
 `create-klantcontact` maakt het klantcontact, de betrokkene en het onderwerpobject in één aanroep aan

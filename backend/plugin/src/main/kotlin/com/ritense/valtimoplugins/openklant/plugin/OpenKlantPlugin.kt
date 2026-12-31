@@ -575,6 +575,63 @@ class OpenKlantPlugin(
     }
 
     @PluginAction(
+        key = "get-or-create-actor",
+        title = "Get or create actor (beta)",
+        description =
+            "Returns the actor with the given actoridentificator, or creates it. An existing actor is not updated. " +
+                "GZAC processes look up and create the same actor one at a time, under a lock in the GZAC database. " +
+                "Stores the uuid of the actor." + BETA_NOTICE,
+        activityTypes = [ActivityTypeWithEventName.SERVICE_TASK_START],
+    )
+    fun getOrCreateActor(
+        execution: DelegateExecution,
+        @PluginActionProperty naam: String? = null,
+        @PluginActionProperty soortActor: String? = null,
+        @PluginActionProperty objectId: String? = null,
+        @PluginActionProperty codeObjecttype: String? = null,
+        @PluginActionProperty codeRegister: String? = null,
+        @PluginActionProperty codeSoortObjectId: String? = null,
+        @PluginActionProperty functie: String? = null,
+        @PluginActionProperty emailadres: String? = null,
+        @PluginActionProperty telefoonnummer: String? = null,
+        @PluginActionProperty omschrijving: String? = null,
+        @PluginActionProperty faxnummer: String? = null,
+        @PluginActionProperty resultPvName: String? = null,
+        @PluginActionProperty createdPvName: String? = null,
+    ) {
+        val request =
+            CreateActorRequest(
+                naam = naam.toRequiredString("naam"),
+                soortActor = Actor.SoortActor.fromValue(soortActor.toRequiredString("soortActor")),
+                indicatieActief = true,
+                actoridentificator =
+                    Identificator(
+                        objectId = objectId.toRequiredString("objectId"),
+                        codeObjecttype = codeObjecttype.toRequiredString("codeObjecttype"),
+                        codeRegister = codeRegister.toRequiredString("codeRegister"),
+                        codeSoortObjectId = codeSoortObjectId.toRequiredString("codeSoortObjectId"),
+                    ),
+                actorIdentificatie =
+                    actorIdentificatieOrNull(
+                        functie,
+                        emailadres,
+                        telefoonnummer,
+                        omschrijving,
+                        faxnummer,
+                    ),
+            )
+
+        val result = openKlantPluginService.getOrCreateActor(request, openKlantProperties)
+        execution.storeUuid(resultPvName, result.value)
+        createdPvName.trimToNull()?.let { execution.setVariable(it, result.created) }
+
+        logger.info {
+            "Successfully ${if (result.created) "created" else "found"} actor in Open Klant " +
+                "(uuid: '${result.value.uuid}')"
+        }
+    }
+
+    @PluginAction(
         key = "update-actor",
         title = "Update actor (beta)",
         description = "Updates the provided fields of an existing actor in Open Klant" + BETA_NOTICE,

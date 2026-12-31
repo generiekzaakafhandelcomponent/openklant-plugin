@@ -38,7 +38,7 @@ class OpenKlantAutoConfiguration {
     @Bean
     fun klantContactFactory(): KlantcontactFactory = KlantcontactFactory()
 
-    /** Serialises get-or-create-digitaal-adres over every GZAC instance, with a lock in the GZAC database. */
+    /** Serialises the get-or-create actions over every GZAC instance, with a lock in the GZAC database. */
     @Bean
     @ConditionalOnMissingBean(DigitaalAdresLock::class)
     fun openKlantDigitaalAdresLock(dataSource: DataSource): DigitaalAdresLock = DatabaseDigitaalAdresLock(dataSource)

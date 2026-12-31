@@ -842,6 +842,49 @@ internal class OpenKlantResourceActionTest {
         assertEquals("Action property 'adres' is required", exception.message)
     }
 
+    @Test
+    fun `get-or-create-actor stores the uuid and whether it was created`() {
+        val request = slot<CreateActorRequest>()
+        every { openKlantService.getOrCreateActor(capture(request), any()) } returns
+            GetOrCreateResult(actor(), created = true)
+
+        invoke(
+            "get-or-create-actor",
+            mapOf(
+                "naam" to " Jamie de Vries ",
+                "soortActor" to "medewerker",
+                "objectId" to "j.vries@example.com",
+                "codeObjecttype" to "mdw",
+                "codeRegister" to "gzac",
+                "codeSoortObjectId" to "email",
+                "functie" to "",
+                "resultPvName" to "actorUuid",
+                "createdPvName" to "actorAangemaakt",
+            ),
+        )
+
+        assertEquals(UUID_A, storedVariables["actorUuid"])
+        assertEquals(true, storedVariables["actorAangemaakt"])
+        assertEquals("Jamie de Vries", request.captured.naam)
+        assertEquals(true, request.captured.indicatieActief)
+        assertEquals("j.vries@example.com", request.captured.actoridentificator?.objectId)
+        assertNull(request.captured.actorIdentificatie)
+    }
+
+    @Test
+    fun `get-or-create-actor requires the whole actoridentificator`() {
+        val exception =
+            assertThrows<IllegalArgumentException> {
+                invoke(
+                    "get-or-create-actor",
+                    mapOf("naam" to "Jamie", "soortActor" to "medewerker", "objectId" to "j.vries@example.com"),
+                )
+            }
+
+        assertEquals("Action property 'codeObjecttype' is required", exception.message)
+        verify(exactly = 0) { openKlantService.getOrCreateActor(any(), any()) }
+    }
+
     // Delete actions
 
     @Test
